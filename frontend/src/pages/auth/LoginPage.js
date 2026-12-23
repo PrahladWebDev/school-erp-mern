@@ -2,36 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, Link } from 'react-router-dom';
 import { loginUser, clearError } from '../../store/slices/authSlice';
+import DemoLogins from '../../components/common/DemoLogins';
 import LangSwitch from '../../components/common/LangSwitch';
 import { homePath } from '../../utils/roles';
 import toast from 'react-hot-toast';
 
-// Demo logins show only when REACT_APP_SHOW_DEMO=true. Remove that line from
-// .env.production before a real school uses this site. The super admin is never listed.
+// The demo list shows only when REACT_APP_SHOW_DEMO=true. Before a real school
+// uses this site, remove that line from .env.production and set SEED_DEMO=false
+// in backend/.env.
 const SHOW_DEMO = process.env.REACT_APP_SHOW_DEMO === 'true';
-
-// Fixed-credential accounts created by backend/utils/seeder.js.
-// Student & parent logins use a dynamically generated admission number, so
-// they can't be listed here — they're printed to the console when the
-// seed script runs instead.
-const DEMO_ACCOUNTS = [
-  {
-    label: 'School Admin (DEMO2024)', email: 'admin@gramvidyalaya.in', password: 'Admin@1234',
-    icon: '🏫', color: '#16a34a', bg: '#f0fdf4',
-  },
-  {
-    label: 'Teacher — Ramesh Patil', email: 'ramesh.patil@demo2024.school', password: 'Teacher@1234',
-    icon: '👨‍🏫', color: '#0284c7', bg: '#f0f9ff',
-  },
-  {
-    label: 'Teacher — Sunita Shinde', email: 'sunita.shinde@demo2024.school', password: 'Teacher@1234',
-    icon: '👩‍🏫', color: '#0284c7', bg: '#f0f9ff',
-  },
-  {
-    label: 'Teacher — Prakash More', email: 'prakash.more@demo2024.school', password: 'Teacher@1234',
-    icon: '👨‍🏫', color: '#0284c7', bg: '#f0f9ff',
-  },
-];
 
 export default function LoginPage() {
   const dispatch = useDispatch();
@@ -50,6 +29,12 @@ export default function LoginPage() {
   useEffect(() => {
     if (error) { toast.error(error); dispatch(clearError()); }
   }, [error, dispatch]);
+
+  // Fill the form so the visitor sees what is used, then log in
+  const demoLogin = ({ email, password }) => {
+    setForm({ email, password });
+    dispatch(loginUser({ email, password }));
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -164,45 +149,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Demo credentials */}
-          {SHOW_DEMO && <div style={{ marginTop: 28, padding: 16, background: 'var(--gray-50)', borderRadius: 12, border: '1px solid var(--gray-200)' }}>
-            <p style={{ fontSize: '0.72rem', color: 'var(--gray-400)', marginBottom: 10, textAlign: 'center', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Demo Credentials
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto', paddingRight: 2 }}>
-              {DEMO_ACCOUNTS.map(acc => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => setForm({ email: acc.email, password: acc.password })}
-                  style={{
-                    width: '100%', background: '#fff', border: `1.5px solid ${acc.color}30`,
-                    borderRadius: 10, padding: '10px 14px', cursor: 'pointer',
-                    textAlign: 'left', transition: 'all 0.15s',
-                    display: 'flex', alignItems: 'center', gap: 10,
-                  }}
-                >
-                  <div style={{
-                    width: 34, height: 34, borderRadius: 8, background: acc.bg,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem',
-                    flexShrink: 0,
-                  }}>{acc.icon}</div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: acc.color }}>{acc.label}</div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--gray-400)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{acc.email}</div>
-                  </div>
-                  <div style={{ marginLeft: 'auto', fontSize: '0.65rem', color: 'var(--gray-300)', fontFamily: 'monospace', flexShrink: 0 }} translate="no">
-                    {acc.password}
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            <p style={{ fontSize: '0.65rem', color: 'var(--gray-300)', marginTop: 10, textAlign: 'center', lineHeight: 1.5 }}>
-              Student & parent accounts use an auto-generated admission number in their email (e.g. adm2600001@demo2024.school), password <code>Student@1234</code> / <code>Parent@1234</code> — printed to the console when the seed script runs.
-            </p>
-          </div>}
+          {SHOW_DEMO && <DemoLogins disabled={loading} onPick={demoLogin} />}
         </div>
       </div>
 

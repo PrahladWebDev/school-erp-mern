@@ -47,6 +47,14 @@ const protect = async (req, res, next) => {
       return next(new AppError('Your account has been deactivated. Please contact admin.', 401));
     }
 
+    // The demo super admin's password is public: it may look at the platform
+    // pages, but not change anything or open the data inside a school
+    if (currentUser.isDemo && currentUser.role === 'super_admin') {
+      const path = req.originalUrl.split('?')[0];
+      if (!/^\/api\/(super-admin|auth)(\/|$)/.test(path)) return next(new AppError('The demo super admin cannot open school data', 403));
+      if (req.method !== 'GET' && path !== '/api/auth/logout') return next(new AppError('The demo super admin can only look, not change', 403));
+    }
+
     req.user = currentUser;
     next();
   } catch (err) {

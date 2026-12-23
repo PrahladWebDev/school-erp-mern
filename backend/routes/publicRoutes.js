@@ -2,9 +2,11 @@
 const router = require('express').Router();
 const rateLimit = require('express-rate-limit');
 const device = require('../controllers/deviceController');
+const { demoLogins } = require('../controllers/demoController');
 const { publicForm: ctrl } = require('../controllers/operationsController');
 
 router.get('/schools/:code', ctrl.school);
+router.get('/demo-logins', demoLogins);
 router.post('/schools/:code/apply', rateLimit({
   windowMs: 60 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
   message: { success: false, message: 'Too many applications from this connection. Please try again later.' }

@@ -1597,6 +1597,12 @@ const hi = {
   "Enterprise": "एंटरप्राइज़",
   "Student leave": "छात्र की छुट्टी",
   "Demo payment": "डेमो भुगतान",
+  "Demo Logins": "डेमो लॉगिन",
+  "Click any account to log in": "लॉगिन करने के लिए किसी भी खाते पर क्लिक करें",
+  "Search by name or email": "नाम या ईमेल से खोजें",
+  "No account found": "कोई खाता नहीं मिला",
+  "Show more": "और दिखाएँ",
+  "The password of a demo login cannot be changed": "डेमो लॉगिन का पासवर्ड नहीं बदला जा सकता",
 };
 
 export default hi;

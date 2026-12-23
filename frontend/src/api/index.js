@@ -353,6 +353,7 @@ export const enquiryAPI = {
   update:  (id, data) => api.put(`/enquiries/${id}`, data),
 };
 export const publicAPI = { // no login
+  getDemoLogins: ()       => api.get('/public/demo-logins'),
   getSchool: (code)       => api.get(`/public/schools/${encodeURIComponent(code)}`),
   apply:     (code, data) => api.post(`/public/schools/${encodeURIComponent(code)}/apply`, data),
 };

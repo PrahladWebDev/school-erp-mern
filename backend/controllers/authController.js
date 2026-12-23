@@ -216,7 +216,7 @@ const forgotPassword = async (req, res, next) => {
     };
 
     const user = await User.findOne({ email: String(email).toLowerCase().trim() });
-    if (!user || !user.isActive) return res.json(answer);
+    if (!user || !user.isActive || user.isDemo) return res.json(answer);
 
     const resetToken = user.generatePasswordResetToken();
     await user.save({ validateBeforeSave: false });

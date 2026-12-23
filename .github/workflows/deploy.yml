@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+  # Actions → Deploy School ERP → Run workflow
+  workflow_dispatch:
+    inputs:
+      reset_demo:
+        description: "Reset demo data (all schools and users are backed up, then replaced)"
+        type: boolean
+        default: false
 
 jobs:
 
@@ -48,6 +55,14 @@ jobs:
 
             cd backend
             npm ci --omit=dev
+
+            echo "=================================="
+            echo "Demo Data"
+            echo "=================================="
+
+            # Backs up, then replaces the data. Does nothing when this seed
+            # version is already in place, so a normal push keeps the data.
+            node utils/seeder.js ${{ inputs.reset_demo && '--force' || '' }}
 
             echo "=================================="
             echo "Restarting Backend"

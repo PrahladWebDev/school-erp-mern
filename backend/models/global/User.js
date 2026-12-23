@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const AppError = require('../../utils/AppError');
 
 const userSchema = new mongoose.Schema({
   // Identity
@@ -56,6 +57,7 @@ const userSchema = new mongoose.Schema({
 
   // Account Status
   isActive: { type: Boolean, default: true },
+  isDemo: { type: Boolean }, // made by the seeder; its login is shown on the login page
   mustChangePassword: { type: Boolean, default: false }, // set for generated passwords
   passwordChangedAt: { type: Date },
   isEmailVerified: { type: Boolean, default: false },
@@ -97,10 +99,13 @@ const userSchema = new mongoose.Schema({
 userSchema.index({ schoolId: 1, role: 1 });
 userSchema.index({ mobile: 1 });
 userSchema.index({ profileId: 1 });
+userSchema.index({ isDemo: 1 }, { sparse: true });
 
 // ─── Hash password before save ────────────────────────────────────────────────
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
+  // Its password is public, so one visitor could lock out all the others
+  if (!this.isNew && this.isDemo) return next(new AppError('The password of a demo login cannot be changed', 403));
   const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS) || 12;
   this.password = await bcrypt.hash(this.password, saltRounds);
   // Tokens issued before this moment stop working (1s back: JWT times are in whole seconds)

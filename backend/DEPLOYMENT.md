@@ -191,6 +191,19 @@ node utils/findLostSchoolData.js link SCHOOLCODE DBNAME   # reconnect
 
 ---
 
+## Demo Data
+
+The deploy workflow runs `node utils/seeder.js`. It makes 3 schools with a full session of data and about 550 logins, all listed on the login page.
+
+- It first saves a backup in `~/schoolerp-backups`, builds the new schools, and only then removes the old schools and users. Your own super admin is kept.
+- It runs once per `SEED_VERSION` (in `utils/seeder.js`), so a normal push keeps the data.
+- To reset: GitHub → Actions → Deploy School ERP → Run workflow → tick "Reset demo data". On the server: `npm run seed:force`, then `pm2 reload schoolerp-api`.
+- To undo: `node utils/backup.js restore ~/schoolerp-backups/<folder>`, then reload.
+- Demo passwords cannot be changed, and the demo super admin can only look.
+- **Before a real school uses the site:** set `SEED_DEMO=false` in `backend/.env`, and remove `REACT_APP_SHOW_DEMO` from `frontend/.env.production`.
+
+---
+
 ## Subscriptions
 
 - Schools that existed before billing have no end date and never lock. Set one on Super Admin → Billing.

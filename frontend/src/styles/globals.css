@@ -627,3 +627,18 @@ html[lang="hi"] * { letter-spacing: normal !important; }
 
 /* Phones: room for the language switch */
 @media (max-width: 480px) { .topbar-role-badge { display: none; } }
+
+/* Demo logins on the login page */
+.demo-logins { margin-top: 28px; padding: 16px; background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 12px; }
+.demo-logins h3 { font-size: 0.95rem; margin: 0; text-align: center; }
+.demo-logins > p { font-size: 0.8rem; color: var(--gray-500); text-align: center; margin: 2px 0 12px; }
+.demo-list { margin-top: 10px; max-height: 320px; overflow-y: auto; display: grid; gap: 6px; }
+.demo-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; background: #fff; border: 1px solid var(--gray-200); border-radius: 10px; font: inherit; color: var(--gray-800); }
+.demo-row:hover:not(:disabled), .demo-row:focus-visible { border-color: var(--primary); }
+.demo-row:disabled { opacity: 0.6; cursor: wait; }
+.demo-icon { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0; }
+.demo-text { min-width: 0; flex: 1; display: grid; }
+.demo-text strong { font-size: 0.82rem; }
+.demo-text small { font-size: 0.72rem; color: var(--gray-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demo-role { font-size: 0.68rem; font-weight: 700; flex-shrink: 0; max-width: 76px; text-align: right; }
+[data-theme="dark"] .demo-row { background: rgba(255,255,255,.04); }
