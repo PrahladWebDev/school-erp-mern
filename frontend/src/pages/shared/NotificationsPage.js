@@ -1,3 +1,4 @@
+import { Icon } from '../../components/common/Icon';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -173,7 +174,7 @@ export default function NotificationsPage() {
 
       {hasNew && (
         <div className="notif-new-banner" onClick={refresh}>
-          🔔 New notifications have arrived — click to refresh
+          <Icon e="🔔" size={16} /> New notifications have arrived — click to refresh
         </div>
       )}
 
@@ -190,7 +191,7 @@ export default function NotificationsPage() {
                   className={`notif-page-item ${n.isRead ? '' : 'unread'}`}
                   onClick={() => handleItemClick(n)}
                 >
-                  <div className={`notif-page-icon notif-icon-${meta.color}`}>{meta.icon}</div>
+                  <div className={`notif-page-icon notif-icon-${meta.color}`}><Icon e={meta.icon} size={20} /></div>
                   <div className="notif-page-body">
                     <div className="notif-page-title">{n.title}</div>
                     <div className="notif-page-message">{n.message}</div>
@@ -248,7 +249,7 @@ export default function NotificationsPage() {
               {ROLE_OPTIONS.map(r => {
                 const isForced = isSchoolAdmin && r.key === 'school_admin';
                 return (
-                  <label key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', color: 'var(--gray-700)', opacity: isForced ? 0.65 : 1 }}>
+                  <label key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.95rem', color: 'var(--gray-700)', opacity: isForced ? 0.65 : 1 }}>
                     <input
                       type="checkbox"
                       checked={form.recipientRoles.includes(r.key)}

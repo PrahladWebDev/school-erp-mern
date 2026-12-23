@@ -42,7 +42,7 @@ export default function StaffAttendancePage() {
             <thead><tr><th>Staff</th><th>Status</th><th>In</th><th>Out</th><th>Remarks</th></tr></thead>
             <tbody>{data.staff.map(s => (
               <tr key={s.teacherId}>
-                <td><strong>{s.name}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{s.employeeId} · {titleCase(s.designation)}</div></td>
+                <td><strong>{s.name}</strong><div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{s.employeeId} · {titleCase(s.designation)}</div></td>
                 <td><div className="seg">{OPTIONS.map(([v, l]) => <button key={v} type="button" aria-pressed={s.status === v} className={s.status === v ? 'on' : ''} onClick={() => set(s.teacherId, { status: v })}>{l}</button>)}</div></td>
                 <td><input className="form-input" type="time" aria-label="Check in" value={s.checkIn} onChange={e => set(s.teacherId, { checkIn: e.target.value })} /></td>
                 <td><input className="form-input" type="time" aria-label="Check out" value={s.checkOut} onChange={e => set(s.teacherId, { checkOut: e.target.value })} /></td>

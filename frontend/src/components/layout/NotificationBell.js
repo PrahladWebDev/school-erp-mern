@@ -1,3 +1,4 @@
+import { Icon } from '../common/Icon';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { roleBase } from '../../utils/roles';
 import { useSelector, useDispatch } from 'react-redux';
@@ -63,7 +64,7 @@ export default function NotificationBell() {
       setList(prev => [n, ...prev].slice(0, 8));
       dispatch(incrementUnread());
       const meta = NOTIFICATION_TYPE_META[n.type] || NOTIFICATION_TYPE_META.general;
-      toast(n.title, { icon: meta.icon, duration: 4000 });
+      toast(n.title, { icon: <Icon e={meta.icon} />, duration: 4000 });
     };
 
     // Keeps this tab in sync when the same user marks something read from
@@ -139,7 +140,7 @@ export default function NotificationBell() {
         aria-label="Notifications"
         onClick={toggleOpen}
       >
-        🔔
+        <Icon e="🔔" size={16} />
         {unreadCount > 0 && <span className="topbar-notif-dot" />}
       </button>
 
@@ -159,7 +160,7 @@ export default function NotificationBell() {
               <div className="notif-empty">Loading…</div>
             ) : list.length === 0 ? (
               <div className="notif-empty">
-                <span style={{ fontSize: '1.5rem' }}>🔔</span>
+                <span style={{ fontSize: '1.5rem' }}><Icon e="🔔" size={16} /></span>
                 <p>You're all caught up!</p>
               </div>
             ) : (
@@ -171,7 +172,7 @@ export default function NotificationBell() {
                     className={`notif-item ${n.isRead ? '' : 'unread'}`}
                     onClick={() => handleItemClick(n)}
                   >
-                    <div className={`notif-item-icon notif-icon-${meta.color}`}>{meta.icon}</div>
+                    <div className={`notif-item-icon notif-icon-${meta.color}`}><Icon e={meta.icon} size={17} /></div>
                     <div className="notif-item-body">
                       <div className="notif-item-title">{n.title}</div>
                       <div className="notif-item-message">{n.message}</div>

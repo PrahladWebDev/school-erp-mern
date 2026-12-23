@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import toast from 'react-hot-toast';
 import { accountingAPI } from '../../api';
 import { Card, PageLoader, StatCard, Modal, Pagination } from '../../components/common';
@@ -55,10 +56,10 @@ export default function AccountingPage() {
         </div>
       </div>
       <div className="grid-4 mb-5">
-        <StatCard icon="💰" label="Fees received" value={inr(summary.totalIncome)} color="#16a34a" bg="#f0fdf4" />
-        <StatCard icon="💸" label="Expenses" value={inr(summary.totalExpense)} color="#dc2626" bg="#fef2f2" />
-        <StatCard icon="📊" label="Balance" value={inr(summary.netProfit)} color="#0284c7" bg="#f0f9ff" />
-        <StatCard icon="⏳" label="Fees still due (all)" value={inr(summary.totalDue)} color="#d97706" bg="#fffbeb" />
+        <StatCard icon="💰" label="Fees received" value={inr(summary.totalIncome)} color="var(--success)" bg="var(--success-bg)" />
+        <StatCard icon="💸" label="Expenses" value={inr(summary.totalExpense)} color="var(--danger)" bg="var(--danger-bg)" />
+        <StatCard icon="📊" label="Balance" value={inr(summary.netProfit)} color="var(--info)" bg="var(--info-bg)" />
+        <StatCard icon="⏳" label="Fees still due (all)" value={inr(summary.totalDue)} color="var(--warning)" bg="var(--warning-bg)" />
       </div>
       {summary.expenseByCategory?.length > 0 && <div className="row-actions mb-4">{summary.expenseByCategory.map(c => <span key={c._id} className="badge badge-gray">{titleCase(c._id)}: {inr(c.total)}</span>)}</div>}
 
@@ -68,7 +69,7 @@ export default function AccountingPage() {
           downloadCsv(`expenses-${month || 'all'}.csv`, [['Date', 'Category', 'Description', 'Paid To', 'Bill No', 'Mode', 'Amount'],
             ...r.data.expenses.map(e => [fmtDate(e.date), titleCase(e.category), e.description || e.title, e.paidTo, e.billNumber, titleCase(e.paymentMode), e.amount])]);
         } catch { toast.error('Export failed'); }
-      }}>⬇ CSV</button>}>
+      }}><Icon e="⬇" size={16} /> CSV</button>}>
         {!data.expenses.length ? <p style={{ color: 'var(--gray-500)', textAlign: 'center', padding: 32 }}>No expenses recorded.</p> : (
           <div className="table-wrapper"><table>
             <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Paid to</th><th>Mode</th><th>Amount</th><th /></tr></thead>

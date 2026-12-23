@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { fetchTeachers } from '../../store/slices/teacherSlice';
 import { teacherAPI } from '../../api';
 import { SearchInput, Pagination, PageLoader, EmptyState, Avatar, Modal } from '../../components/common';
+import { titleCase } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function TeachersPage() {
@@ -35,11 +37,7 @@ export default function TeachersPage() {
     return () => clearTimeout(t);
   }, [dispatch, page, search, status]);
 
-  const DESIG_COLORS = {
-    principal:'#f5a623', vice_principal:'#0284c7', head_teacher:'#7c3aed',
-    teacher:'#16a34a', assistant_teacher:'#6b7280'
-  };
-
+  
   return (
     <div>
       <div className="page-header">
@@ -75,22 +73,15 @@ export default function TeachersPage() {
                         <Avatar src={t.photo?.url} name={`${t.firstName} ${t.lastName||''}`} size="sm" color="#0284c7" />
                         <div>
                           <div style={{ fontWeight:500 }}>{t.firstName} {t.lastName}</div>
-                          <div style={{ fontSize:'0.75rem', color:'var(--gray-400)' }}>{t.qualification}</div>
+                          <div style={{ fontSize: '0.88rem', color:'var(--gray-400)' }}>{t.qualification}</div>
                         </div>
                       </div>
                     </td>
-                    <td style={{ fontFamily:'monospace', fontSize:'0.875rem' }}>{t.employeeId}</td>
+                    <td style={{ fontSize: '0.97rem' }}>{t.employeeId}</td>
                     <td>
-                      <span style={{
-                        fontSize:'0.75rem', fontWeight:600, padding:'3px 8px',
-                        borderRadius:999, textTransform:'capitalize',
-                        background: (DESIG_COLORS[t.designation] || '#6b7280') + '20',
-                        color: DESIG_COLORS[t.designation] || '#6b7280'
-                      }}>
-                        {t.designation?.replace('_',' ')}
-                      </span>
+                      <span className="badge badge-gray">{titleCase(t.designation)}</span>
                     </td>
-                    <td style={{ fontSize:'0.8rem' }}>{(t.subjects || []).slice(0,2).join(', ')}{t.subjects?.length > 2 ? '...' : ''}</td>
+                    <td style={{ fontSize: '0.92rem' }}>{(t.subjects || []).slice(0,2).join(', ')}{t.subjects?.length > 2 ? '...' : ''}</td>
                     <td>{t.mobile}</td>
                     <td><span className={`badge badge-${t.status==='active'?'success':'gray'}`}>{t.status}</span></td>
                     <td>
@@ -99,7 +90,7 @@ export default function TeachersPage() {
                         <button className="btn btn-ghost btn-sm" title="Reset login password"
                           disabled={resetting === t._id}
                           onClick={() => handleResetCreds(t)}>
-                          {resetting === t._id ? '⏳' : '🔑'}
+                          {withIcon(resetting === t._id ? '⏳' : '🔑')}
                         </button>
                       </div>
                     </td>
@@ -116,20 +107,20 @@ export default function TeachersPage() {
       <Modal isOpen={!!credsModal} onClose={() => setCredsModal(null)} title="🔑 Teacher Login Credentials">
         {credsModal && (
           <div>
-            <div style={{ marginBottom: 12, padding: 12, background: '#f0fdf4', borderRadius: 8, border: '1px solid #bbf7d0', fontSize: '0.875rem' }}>
+            <div style={{ marginBottom: 12, padding: 12, background: 'var(--success-bg)', borderRadius: 8, border: '1px solid #bbf7d0', fontSize: '0.97rem' }}>
               Credentials reset for <strong>{credsModal.name}</strong>
             </div>
             <div style={{ background: 'var(--gray-50)', borderRadius: 8, padding: 14, border: '1px solid var(--gray-200)' }}>
-              <div style={{ fontSize: '0.875rem' }}>
-                <div>📧 <strong>Email:</strong> <code style={{ background: '#fff', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)' }}>{credsModal.email}</code></div>
-                <div style={{ marginTop: 6 }}>🔒 <strong>New Password:</strong> <code style={{ background: '#fff', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)', color: 'var(--primary)' }}>{credsModal.password}</code></div>
+              <div style={{ fontSize: '0.97rem' }}>
+                <div><Icon e="📧" size={16} /> <strong>Email:</strong> <code style={{ background: 'var(--surface)', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)' }}>{credsModal.email}</code></div>
+                <div style={{ marginTop: 6 }}><Icon e="🔒" size={16} /> <strong>New Password:</strong> <code style={{ background: 'var(--surface)', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)', color: 'var(--primary)' }}>{credsModal.password}</code></div>
               </div>
             </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginTop: 12 }}>⚠️ Save this password now. It won't be shown again.</p>
+            <p style={{ fontSize: '0.92rem', color: 'var(--danger)', marginTop: 12 }}><Icon e="⚠️" size={16} /> Save this password now. It won't be shown again.</p>
             <button className="btn btn-ghost w-full mt-2" onClick={() => {
               navigator.clipboard?.writeText(`Email: ${credsModal.email}\nPassword: ${credsModal.password}`);
               toast.success('Copied!');
-            }}>📋 Copy</button>
+            }}><Icon e="📋" size={16} /> Copy</button>
           </div>
         )}
       </Modal>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { withIcon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
 import { superAdminAPI } from '../../api';
 import { Card } from '../../components/common';
@@ -94,7 +95,7 @@ export default function CreateSchool() {
           </Card>
 
           <Card title="Location & Branding">
-            <div style={{ marginBottom: 10, fontSize: '0.8rem', color: 'var(--gray-500)' }}>
+            <div style={{ marginBottom: 10, fontSize: '0.92rem', color: 'var(--gray-500)' }}>
               Search for a place or click on the map to set the school's location for the Explore Map.
             </div>
             <LocationPickerMap
@@ -131,7 +132,7 @@ export default function CreateSchool() {
                   }}>
                   <div style={{ fontWeight:700, color:p.color }}>{p.label}</div>
                   <div style={{ fontSize:'1.1rem', fontWeight:600, margin:'4px 0' }}>{p.price}/mo</div>
-                  <div style={{ fontSize:'0.75rem', color:'var(--gray-400)' }}>{p.max}</div>
+                  <div style={{ fontSize: '0.88rem', color:'var(--gray-400)' }}>{p.max}</div>
                 </div>
               ))}
             </div>
@@ -141,7 +142,7 @@ export default function CreateSchool() {
         <div style={{ display:'flex', gap:12, justifyContent:'flex-end', marginTop:24 }}>
           <button type="button" className="btn btn-ghost" onClick={() => navigate('/super-admin/schools')}>Cancel</button>
           <button type="submit" className="btn btn-primary btn-lg" disabled={saving}>
-            {saving ? '⏳ Creating...' : '🏫 Create School'}
+            {withIcon(saving ? '⏳ Creating...' : '🏫 Create School')}
           </button>
         </div>
       </form>

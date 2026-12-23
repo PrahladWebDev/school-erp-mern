@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import toast from 'react-hot-toast';
 import { superAdminAPI } from '../../api';
 import { Card, PageLoader, Modal, Tabs, Pagination } from '../../components/common';
@@ -39,9 +40,9 @@ export default function BillingPage() {
       <Card><div className="table-wrapper">
         {tab === 'schools' && <table><thead><tr><th>School</th><th>Plan</th><th>Students</th><th>Ends on</th><th>Status</th><th /></tr></thead>
           <tbody>{data.schools.map(s => <tr key={s._id}>
-            <td><strong>{s.name}</strong><div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{s.schoolCode} · {s.adminEmail}</div></td>
+            <td><strong>{s.name}</strong><div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{s.schoolCode} · {s.adminEmail}</div></td>
             <td>{titleCase(s.plan)}</td><td>{s.usage.students} / {s.maxStudents}</td>
-            <td>{s.endDate ? fmtDate(s.endDate) : 'No end date'}{s.daysLeft !== null && <div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{s.daysLeft >= 0 ? `${s.daysLeft} days left` : `${-s.daysLeft} days ago`}</div>}</td>
+            <td>{s.endDate ? fmtDate(s.endDate) : 'No end date'}{s.daysLeft !== null && <div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{s.daysLeft >= 0 ? `${s.daysLeft} days left` : `${-s.daysLeft} days ago`}</div>}</td>
             <td><span className={`badge badge-${STATUS[s.status][1]}`}>{STATUS[s.status][0]}</span></td>
             <td><div className="row-actions"><button className="btn btn-primary btn-sm" onClick={() => openRenew(s)}>Renew</button><button className="btn btn-ghost btn-sm" onClick={() => setEnd({ id: s._id, name: s.name, endDate: dateInput(s.endDate) })}>End Date</button></div></td></tr>)}</tbody></table>}
         {tab === 'plans' && <table><thead><tr><th>Plan</th><th>Monthly</th><th>Yearly</th><th>Students</th><th>Teachers</th><th>Status</th><th /></tr></thead>
@@ -49,7 +50,7 @@ export default function BillingPage() {
             <td>{p.isActive ? <span className="badge badge-success">Shown</span> : <span className="badge badge-gray">Hidden</span>}</td><td><button className="btn btn-ghost btn-sm" onClick={() => setPlan(p)}>Edit</button></td></tr>)}</tbody></table>}
         {tab === 'invoices' && <table><thead><tr><th>Receipt</th><th>School</th><th>Plan</th><th>Period</th><th>Mode</th><th>Amount</th><th /></tr></thead>
           <tbody>{inv.invoices.map(i => <tr key={i._id}><td>{i.invoiceNumber}</td><td>{i.schoolName}</td><td>{i.planName}</td><td>{fmtDate(i.periodStart)} – {fmtDate(i.periodEnd)}</td><td>{titleCase(i.paymentMode)}</td><td><strong>{inr(i.amount)}</strong></td>
-            <td><button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(superAdminAPI.getInvoice(i.invoiceNumber), `${i.invoiceNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 PDF</button></td></tr>)}
+            <td><button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(superAdminAPI.getInvoice(i.invoiceNumber), `${i.invoiceNumber}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> PDF</button></td></tr>)}
           {!inv.invoices.length && <tr><td colSpan={7} style={{ textAlign: 'center', padding: 28, color: 'var(--gray-500)' }}>No payments yet.</td></tr>}</tbody></table>}
       </div>{tab === 'invoices' && <Pagination page={page} pages={inv.pagination.pages} onPage={setPage} />}</Card>
 

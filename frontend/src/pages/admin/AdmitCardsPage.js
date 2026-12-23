@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { examAPI } from '../../api';
@@ -37,7 +38,7 @@ export default function AdmitCardsPage() {
         <div className="row-actions">
           <button className="btn btn-ghost" onClick={() => navigate('/admin/exams')}>← Back</button>
           <button className="btn btn-outline" disabled={busy} onClick={() => save({ released: !data.released, note })}>{data.released ? 'Hide from Families' : 'Release to Families'}</button>
-          <button className="btn btn-primary" disabled={busy || !chosen.length} onClick={print}>🖨 Print ({chosen.length})</button>
+          <button className="btn btn-primary" disabled={busy || !chosen.length} onClick={print}><Icon e="🖨" size={16} /> Print ({chosen.length})</button>
         </div>
       </div>
       {data.missingDates.length > 0 && <div className="note note-warning"><span>Exam date missing for:</span> {data.missingDates.join(', ')}</div>}
@@ -45,12 +46,12 @@ export default function AdmitCardsPage() {
       <Card title="Instructions on the card" className="mb-4" action={<button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => save({ note })}>Save</button>}>
         <Field label="Instructions" type="textarea" maxLength={500} value={note} onChange={setNote} placeholder="Bring this card to every exam. Reach 15 minutes early." />
       </Card>
-      <Card title={`Students (${data.students.length})`} action={<span style={{ fontSize: '0.85rem', color: pending.length ? 'var(--danger)' : 'var(--success)' }}>{pending.length ? `${pending.length} with overdue fees` : 'All fees cleared'}</span>}>
+      <Card title={`Students (${data.students.length})`} action={<span style={{ fontSize: '0.95rem', color: pending.length ? 'var(--danger)' : 'var(--success)' }}>{pending.length ? `${pending.length} with overdue fees` : 'All fees cleared'}</span>}>
         <div className="table-wrapper"><table>
           <thead><tr><th><input type="checkbox" aria-label="Select all" checked={!!chosen.length && chosen.length === data.students.length} onChange={e => setChosen(e.target.checked ? data.students.map(s => s._id) : [])} /></th><th>Roll</th><th>Student</th><th>Section</th><th>Fees</th></tr></thead>
           <tbody>{data.students.map(s => <tr key={s._id}>
             <td><input type="checkbox" aria-label={s.name} checked={chosen.includes(s._id)} onChange={() => setChosen(c => (c.includes(s._id) ? c.filter(x => x !== s._id) : [...c, s._id]))} /></td>
-            <td>{s.rollNumber || '—'}</td><td><strong>{s.name}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{s.admissionNumber}</div></td><td>{s.section || '—'}</td>
+            <td>{s.rollNumber || '—'}</td><td><strong>{s.name}</strong><div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{s.admissionNumber}</div></td><td>{s.section || '—'}</td>
             <td>{s.overdue ? <><span className="badge badge-danger">Overdue</span> {inr(s.overdue)}</> : <span className="badge badge-success">Cleared</span>}</td></tr>)}
           {!data.students.length && <tr><td colSpan={5} style={{ textAlign: 'center', padding: 24, color: 'var(--gray-500)' }}>No active students in this class.</td></tr>}</tbody></table></div>
       </Card>

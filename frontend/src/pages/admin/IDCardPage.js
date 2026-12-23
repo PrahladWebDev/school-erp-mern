@@ -1,3 +1,4 @@
+import { Icon, withIcon } from '../../components/common/Icon';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchClasses } from '../../store/slices/classSlice';
@@ -112,12 +113,12 @@ export default function IDCardPage() {
       <div style={{ marginBottom: 28 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
           <div style={{
-            width: 42, height: 42, borderRadius: 10, background: 'linear-gradient(135deg,#1a56db,#1e40af)',
+            width: 42, height: 42, borderRadius: 10, background: 'var(--primary)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, color: '#fff', flexShrink: 0
-          }}>🪪</div>
+          }}><Icon e="🪪" size={16} /></div>
           <div>
-            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#111' }}>Student ID Card Generator</h1>
-            <p style={{ margin: 0, fontSize: 13, color: '#6b7280' }}>
+            <h1 style={{ margin: 0, fontSize: 25, fontWeight: 700, color: 'var(--gray-900)' }}>Student ID Card Generator</h1>
+            <p style={{ margin: 0, fontSize: 16, color: 'var(--gray-500)' }}>
               Generate print-ready ID cards with photo, blood group, QR code & school details
             </p>
           </div>
@@ -129,33 +130,33 @@ export default function IDCardPage() {
         {/* Left: Configuration */}
         <div>
           {/* Mode toggle */}
-          <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', padding: 20, marginBottom: 16 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 12 }}>Generation Mode</div>
+          <div style={{ background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--gray-200)', padding: 20, marginBottom: 16 }}>
+            <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--gray-700)', marginBottom: 12 }}>Generation Mode</div>
             <div style={{ display: 'flex', gap: 10 }}>
               {[['class', '🏛️ Entire Class', 'Generate for all students in a class'],
                 ['select', '✅ Select Students', 'Hand-pick specific students']].map(([val, label, desc]) => (
                 <button key={val} onClick={() => setMode(val)} style={{
-                  flex: 1, padding: '10px 14px', border: `2px solid ${mode === val ? '#1a56db' : '#e5e7eb'}`,
-                  borderRadius: 8, background: mode === val ? '#eff6ff' : '#fff',
+                  flex: 1, padding: '10px 14px', border: `2px solid ${mode === val ? 'var(--primary)' : 'var(--gray-200)'}`,
+                  borderRadius: 8, background: mode === val ? 'var(--primary-soft)' : 'var(--surface)', display: 'block',
                   cursor: 'pointer', textAlign: 'left', transition: 'all .15s'
                 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: mode === val ? '#1a56db' : '#374151' }}>{label}</div>
-                  <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 2 }}>{desc}</div>
+                  <div style={{ fontSize: 16, fontWeight: 600, color: mode === val ? 'var(--primary)' : 'var(--gray-700)' }}><span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{withIcon(label, 18)}</span></div>
+                  <div style={{ fontSize: 14, color: 'var(--gray-500)', marginTop: 2 }}>{desc}</div>
                 </button>
               ))}
             </div>
           </div>
 
           {/* Filters */}
-          <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', padding: 20, marginBottom: 16 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 14 }}>Filters</div>
+          <div style={{ background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--gray-200)', padding: 20, marginBottom: 16 }}>
+            <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--gray-700)', marginBottom: 14 }}>Filters</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 500, color: '#374151', display: 'block', marginBottom: 5 }}>
+                <label style={{ fontSize: 15, fontWeight: 500, color: 'var(--gray-700)', display: 'block', marginBottom: 5 }}>
                   Class <span style={{ color: '#ef4444' }}>*</span>
                 </label>
                 <select value={classId} onChange={e => { setClassId(e.target.value); setSection(''); }}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: 7, border: '1px solid #d1d5db', fontSize: 13, background: '#fff' }}>
+                  className="form-select">
                   <option value="">Select class</option>
                   {classes.map(c => (
                     <option key={c._id} value={c._id}>{c.name}</option>
@@ -163,10 +164,10 @@ export default function IDCardPage() {
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 500, color: '#374151', display: 'block', marginBottom: 5 }}>Section</label>
+                <label style={{ fontSize: 15, fontWeight: 500, color: 'var(--gray-700)', display: 'block', marginBottom: 5 }}>Section</label>
                 <select value={section} onChange={e => setSection(e.target.value)}
                   disabled={!classId}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: 7, border: '1px solid #d1d5db', fontSize: 13, background: '#fff' }}>
+                  className="form-select">
                   <option value="">All Sections</option>
                   {sections.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
@@ -176,20 +177,20 @@ export default function IDCardPage() {
 
           {/* Student List (for select mode) */}
           {classId && previewStudents.length > 0 && (
-            <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', overflow: 'hidden' }}>
+            <div style={{ background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--gray-200)', overflow: 'hidden' }}>
               <div style={{
-                padding: '12px 16px', background: '#f9fafb', borderBottom: '1px solid #e5e7eb',
+                padding: '12px 16px', background: 'var(--gray-50)', borderBottom: '1px solid var(--gray-200)',
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between'
               }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>
+                <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--gray-700)' }}>
                   Students in {selectedClass?.name}{section ? ` - ${section}` : ''}
-                  <span style={{ marginLeft: 8, fontSize: 12, color: '#6b7280', fontWeight: 400 }}>
+                  <span style={{ marginLeft: 8, fontSize: 15, color: 'var(--gray-500)', fontWeight: 400 }}>
                     ({previewStudents.length} students)
                   </span>
                 </span>
                 {mode === 'select' && (
                   <button onClick={toggleAll} style={{
-                    fontSize: 12, color: '#1a56db', background: 'none', border: 'none',
+                    fontSize: 15, color: '#1a56db', background: 'none', border: 'none',
                     cursor: 'pointer', fontWeight: 500
                   }}>
                     {selected.size === previewStudents.length ? 'Deselect All' : 'Select All'}
@@ -199,7 +200,7 @@ export default function IDCardPage() {
 
               <div style={{ maxHeight: 340, overflowY: 'auto' }}>
                 {studentsLoading ? (
-                  <div style={{ padding: 20, textAlign: 'center', color: '#9ca3af', fontSize: 13 }}>Loading students…</div>
+                  <div style={{ padding: 20, textAlign: 'center', color: 'var(--gray-500)', fontSize: 13 }}>Loading students…</div>
                 ) : (
                   previewStudents.map((s, i) => {
                     const isSelected = selected.has(s._id);
@@ -225,12 +226,12 @@ export default function IDCardPage() {
                         }}>
                           {s.photo?.url
                             ? <img src={s.photo.url} alt={fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            : <span style={{ fontSize: 16 }}>👤</span>
+                            : <span style={{ fontSize: 16 }}><Icon e="👤" size={16} /></span>
                           }
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, color: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fullName}</div>
-                          <div style={{ fontSize: 11, color: '#9ca3af' }}>
+                          <div style={{ fontSize: 16, fontWeight: 600, color: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fullName}</div>
+                          <div style={{ fontSize: 14, color: 'var(--gray-500)' }}>
                             {s.admissionNumber} {s.rollNumber ? `· Roll ${s.rollNumber}` : ''}
                           </div>
                         </div>
@@ -241,7 +242,7 @@ export default function IDCardPage() {
                           }}>{s.bloodGroup}</span>
                         )}
                         {!s.photo?.url && (
-                          <span title="No photo" style={{ fontSize: 14 }}>⚠️</span>
+                          <span title="No photo" style={{ fontSize: 14 }}><Icon e="⚠️" size={16} /></span>
                         )}
                       </div>
                     );
@@ -252,7 +253,7 @@ export default function IDCardPage() {
           )}
 
           {classId && !studentsLoading && previewStudents.length === 0 && (
-            <div style={{ padding: 24, textAlign: 'center', color: '#9ca3af', background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb' }}>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--gray-500)', background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--gray-200)' }}>
               No active students found for this selection.
             </div>
           )}
@@ -262,10 +263,10 @@ export default function IDCardPage() {
         <div className="idcard-sidebar">
           {/* Card Preview */}
           <div style={{
-            background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb',
+            background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--gray-200)',
             padding: 20, marginBottom: 16
           }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 14 }}>Card Preview</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gray-700)', marginBottom: 14 }}>Card Preview</div>
 
             {/* Mini card mockup */}
             <div style={{
@@ -287,7 +288,7 @@ export default function IDCardPage() {
               {/* Body */}
               <div style={{ padding: '10px', display: 'flex', gap: 10, background: '#fff' }}>
                 <div style={{ width: 46, flexShrink: 0 }}>
-                  <div style={{ height: 56, background: '#f0f4ff', borderRadius: 4, border: '1px solid #c7d7fd', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>👤</div>
+                  <div style={{ height: 56, background: '#f0f4ff', borderRadius: 4, border: '1px solid #c7d7fd', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}><Icon e="👤" size={16} /></div>
                   <div style={{ background: '#dc2626', borderRadius: '0 0 3px 3px', padding: '2px 0', textAlign: 'center', fontSize: 8, color: '#fff', fontWeight: 700 }}>A+</div>
                 </div>
                 <div style={{ flex: 1 }}>
@@ -339,7 +340,7 @@ export default function IDCardPage() {
                   ['Students without photo', previewStudents.filter(s => !s.photo?.url).length],
                 ].map(([label, val]) => (
                   <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: '#374151' }}>{label}</span>
+                    <span style={{ color: 'var(--gray-700)' }}>{withIcon(label)}</span>
                     <span style={{ fontWeight: 700, color: '#111' }}>{val}</span>
                   </div>
                 ))}
@@ -350,10 +351,10 @@ export default function IDCardPage() {
           {/* Warning for students without photos */}
           {previewStudents.filter(s => !s.photo?.url).length > 0 && classId && (
             <div style={{
-              background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 8,
+              background: 'var(--warning-bg)', border: '1px solid #fcd34d', borderRadius: 8,
               padding: '10px 12px', marginBottom: 16, fontSize: 12, color: '#92400e'
             }}>
-              ⚠️ {previewStudents.filter(s => !s.photo?.url).length} student(s) have no photo uploaded. Cards will show a placeholder icon.
+              <Icon e="⚠️" size={16} /> {previewStudents.filter(s => !s.photo?.url).length} student(s) have no photo uploaded. Cards will show a placeholder icon.
             </div>
           )}
 
@@ -364,7 +365,7 @@ export default function IDCardPage() {
             style={{
               width: '100%', padding: '13px 0', borderRadius: 9, border: 'none',
               background: generating || !classId || (mode === 'select' && selected.size === 0)
-                ? '#e5e7eb' : 'linear-gradient(135deg, #1a56db, #1e40af)',
+                ? 'var(--gray-200)' : 'var(--primary)',
               color: generating || !classId || (mode === 'select' && selected.size === 0) ? '#9ca3af' : '#fff',
               fontWeight: 700, fontSize: 14, cursor:
                 generating || !classId || (mode === 'select' && selected.size === 0) ? 'not-allowed' : 'pointer',
@@ -373,12 +374,12 @@ export default function IDCardPage() {
             }}>
             {generating ? (
               <>
-                <span style={{ display: 'inline-block', animation: 'spin 1s linear infinite', fontSize: 16 }}>⏳</span>
+                <span style={{ display: 'inline-block', animation: 'spin 1s linear infinite', fontSize: 16 }}><Icon e="⏳" size={16} /></span>
                 Generating PDF…
               </>
             ) : (
               <>
-                🪪 Generate {cardCount > 0 ? `${cardCount} ` : ''}ID Card{cardCount !== 1 ? 's' : ''}
+                <Icon e="🪪" size={16} /> Generate {cardCount > 0 ? `${cardCount} ` : ''}ID Card{cardCount !== 1 ? 's' : ''}
               </>
             )}
           </button>

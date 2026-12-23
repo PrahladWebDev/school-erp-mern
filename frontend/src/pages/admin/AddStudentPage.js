@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { studentAPI, classAPI, enquiryAPI } from '../../api';
@@ -151,18 +152,18 @@ export default function AddStudentPage() {
                 }}>
                 {photoPreview
                   ? <img src={photoPreview} alt="Preview" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
-                  : <span style={{ fontSize:32 }}>📷</span>}
+                  : <span style={{ fontSize:32 }}><Icon e="📷" size={16} /></span>}
               </div>
               <div>
                 <p style={{ fontWeight:600, marginBottom:4 }}>Upload Student Photo</p>
-                <p style={{ fontSize:'0.8rem', color:'var(--gray-500)', marginBottom:8 }}>JPG, PNG or WebP. Max 2MB. Face will be auto-cropped.</p>
+                <p style={{ fontSize: '0.92rem', color:'var(--gray-500)', marginBottom:8 }}>JPG, PNG or WebP. Max 2MB. Face will be auto-cropped.</p>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => photoRef.current.click()}>
-                  {photoPreview ? '🔄 Change Photo' : '📤 Choose Photo'}
+                  {withIcon(photoPreview ? '🔄 Change Photo' : '📤 Choose Photo')}
                 </button>
                 {photoPreview && (
                   <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft:8, color:'var(--danger)' }}
                     onClick={() => { setPhotoFile(null); setPhotoPreview(null); photoRef.current.value = ''; }}>
-                    ✕ Remove
+                    <Icon e="✕" size={16} /> Remove
                   </button>
                 )}
               </div>
@@ -242,7 +243,7 @@ export default function AddStudentPage() {
           <Card title="Parent / Guardian Information">
             {form.guardians.map((g, i) => (
               <div key={i} style={{ padding:'12px 0', borderBottom: i < form.guardians.length-1 ? '1px dashed var(--gray-200)':'' }}>
-                <div style={{ fontWeight:600, fontSize:'0.875rem', marginBottom:10, textTransform:'capitalize', color:'var(--primary)' }}>
+                <div style={{ fontWeight:600, fontSize: '0.97rem', marginBottom:10, textTransform:'capitalize', color:'var(--primary)' }}>
                   {g.relation}
                 </div>
                 <div className="form-grid-3">
@@ -303,7 +304,7 @@ export default function AddStudentPage() {
         <div style={{ display:'flex', gap:12, justifyContent:'flex-end', marginTop:24 }}>
           <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)}>Cancel</button>
           <button type="submit" className="btn btn-primary btn-lg" disabled={saving}>
-            {saving ? 'Saving...' : id ? 'Save Changes' : '👨‍🎓 Admit Student'}
+            {withIcon(saving ? 'Saving...' : id ? 'Save Changes' : '👨‍🎓 Admit Student')}
           </button>
         </div>
       </form>

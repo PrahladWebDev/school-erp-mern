@@ -146,8 +146,8 @@ export default function SchoolSettingsPage() {
         <div className="form-grid">
           {F({ label: 'Mark late after', k: 'lateAfter', type: 'time', hint: 'Scans after this time count as late. Leave blank to turn off.' })}
         </div>
-        <p style={{ fontSize: '0.85rem', color: 'var(--gray-500)' }}>To connect a biometric or RFID machine, give its vendor this address and key. The machine sends the admission number or employee ID as "code".</p>
-        <code style={{ display: 'block', overflowWrap: 'anywhere', fontSize: '0.8rem' }}>POST {API_BASE}/public/devices/{school?.schoolCode}/attendance</code>
+        <p style={{ fontSize: '0.95rem', color: 'var(--gray-500)' }}>To connect a biometric or RFID machine, give its vendor this address and key. The machine sends the admission number or employee ID as "code".</p>
+        <code style={{ display: 'block', overflowWrap: 'anywhere', fontSize: '0.92rem' }}>POST {API_BASE}/public/devices/{school?.schoolCode}/attendance</code>
         {deviceKey && <div className="note note-warning mt-4"><span>Copy this key now. It is not shown again.</span><br /><code style={{ overflowWrap: 'anywhere' }}>x-device-key: {deviceKey}</code></div>}
         <button className="btn btn-outline mt-4" onClick={makeDeviceKey}>Create Machine Key</button>
       </Card>

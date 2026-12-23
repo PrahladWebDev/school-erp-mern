@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal } from './index';
 import { inr } from '../../utils/helpers';
@@ -22,7 +23,7 @@ export default function PayModal({ open, amount, label, onClose }) {
     return (
       <Modal isOpen={open} onClose={onClose} title="Payment Successful" footer={<button className="btn btn-primary" onClick={onClose}>Done</button>}>
         <div style={{ textAlign: 'center', padding: '12px 0' }}>
-          <div className="pay-tick" aria-hidden="true">✓</div>
+          <div className="pay-tick" aria-hidden="true"><Icon e="✓" size={16} /></div>
           <div style={{ fontSize: '1.8rem', fontWeight: 700, margin: '14px 0 4px' }}>{inr(amount)}</div>
           <div style={{ color: 'var(--gray-500)' }}>{label}</div>
           <div className="note note-info" style={{ marginTop: 18, textAlign: 'left' }}>This is a demo payment. No money was taken, so the balance stays the same until the office records the payment.</div>
@@ -35,14 +36,14 @@ export default function PayModal({ open, amount, label, onClose }) {
       <button className="btn btn-ghost" onClick={onClose} disabled={step === 'paying'}>Cancel</button>
       <button className="btn btn-primary" onClick={pay} disabled={step === 'paying'}>{step === 'paying' ? 'Processing...' : <>Pay {inr(amount)}</>}</button></>}>
       <div style={{ textAlign: 'center', marginBottom: 18 }}>
-        <div style={{ color: 'var(--gray-500)', fontSize: '0.875rem' }}>{label}</div>
+        <div style={{ color: 'var(--gray-500)', fontSize: '0.97rem' }}>{label}</div>
         <div style={{ fontSize: '2rem', fontWeight: 700 }}>{inr(amount)}</div>
       </div>
       <div role="radiogroup" aria-label="Payment method" style={{ display: 'grid', gap: 8 }}>
         {METHODS.map(([key, icon, name]) => (
           <label key={key} className={`pay-method ${method === key ? 'on' : ''}`}>
             <input type="radio" name="pay-method" checked={method === key} disabled={step === 'paying'} onChange={() => setMethod(key)} />
-            <span>{icon}</span><strong>{name}</strong>
+            <Icon e={icon} /><strong>{name}</strong>
           </label>
         ))}
       </div>

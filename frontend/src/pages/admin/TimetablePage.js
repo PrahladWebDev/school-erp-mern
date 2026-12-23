@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { timetableAPI, classAPI, teacherAPI } from '../../api';
 import { Card, PageLoader, Modal } from '../../components/common';
@@ -166,21 +167,21 @@ export default function TimetablePage() {
                     border: `1px solid ${period.isBreak ? 'var(--gray-300)' : 'var(--gray-200)'}`
                   }}>
                     {period.isBreak ? (
-                      <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--gray-500)' }}>
-                        ☕ {period.breakLabel || 'Break'}
+                      <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--gray-500)' }}>
+                        <Icon e="☕" size={16} /> {period.breakLabel || 'Break'}
                       </div>
                     ) : (
-                      <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--primary)' }}>
+                      <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--primary)' }}>
                         {period.subject}
                       </div>
                     )}
-                    <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)', marginTop: 2 }}>
+                    <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)', marginTop: 2 }}>
                       {period.startTime} – {period.endTime}
                     </div>
                     {period.teacherName && (
-                      <div style={{ fontSize: '0.7rem', color: 'var(--gray-400)' }}>{period.teacherName}</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--gray-400)' }}>{period.teacherName}</div>
                     )}
-                    <button className="btn btn-ghost btn-sm" style={{ fontSize: '0.7rem', padding: '2px 6px', marginTop: 4 }} onClick={() => removePeriod(day, period)}>Remove</button>
+                    <button className="btn btn-ghost btn-sm" style={{ fontSize: '0.85rem', padding: '2px 6px', marginTop: 4 }} onClick={() => removePeriod(day, period)}>Remove</button>
                   </div>
                 ))}
               </div>

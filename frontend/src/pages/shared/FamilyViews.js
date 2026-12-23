@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { feesAPI, examAPI, finalReportAPI, leaveAPI, timetableAPI, libraryAPI, studentAPI } from '../../api';
@@ -46,7 +47,7 @@ function Fees({ studentId }) {
       <div className="table-wrapper"><table>
         <thead><tr><th>Fee</th><th>Amount</th><th>Paid</th><th>Due</th><th>Due date</th><th>Status</th><th /></tr></thead>
         <tbody>{fees.map(f => (
-          <tr key={f._id}><td><strong>{f.feeLabel || titleCase(f.feeType)}</strong>{f.discount > 0 && <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>Concession {inr(f.discount)}</div>}</td>
+          <tr key={f._id}><td><strong>{f.feeLabel || titleCase(f.feeType)}</strong>{f.discount > 0 && <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>Concession {inr(f.discount)}</div>}</td>
             <td>{inr(f.totalAmount + (f.lateFee || 0))}</td><td>{inr(f.paidAmount)}</td><td><strong>{inr(f.dueAmount)}</strong></td><td>{fmtDate(f.dueDate)}</td>
             <td><span className={`badge badge-${FEE_COLOR[f.status]}`}>{f.status}</span></td>
             <td>{f.dueAmount > 0 && <button className="btn btn-primary btn-sm" onClick={() => setPay({ amount: f.dueAmount, label: f.feeLabel || titleCase(f.feeType) })}>Pay</button>}</td></tr>
@@ -54,8 +55,8 @@ function Fees({ studentId }) {
     </Card>}
     {receipts.length > 0 && <Card title="Receipts" className="mt-4">{receipts.map(r => (
       <div key={r._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
-        <div><strong>{r.receiptNumber}</strong> · {inr(r.totalAmount)}<div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{fmtDateTime(r.paymentDate)} · {titleCase(r.paymentMode)}{r.status === 'cancelled' && ' · cancelled'}</div></div>
-        <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(feesAPI.getReceipt(r.receiptNumber), `${r.receiptNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 Download</button>
+        <div><strong>{r.receiptNumber}</strong> · {inr(r.totalAmount)}<div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{fmtDateTime(r.paymentDate)} · {titleCase(r.paymentMode)}{r.status === 'cancelled' && ' · cancelled'}</div></div>
+        <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(feesAPI.getReceipt(r.receiptNumber), `${r.receiptNumber}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> Download</button>
       </div>
     ))}</Card>}
     <PayModal open={!!pay} {...pay} onClose={() => setPay(null)} />
@@ -78,12 +79,12 @@ function Results({ studentId }) {
   const save = (request, name) => downloadPdf(request, name).catch(err => toast.error(errMsg(err), { duration: 6000 }));
   return <>
     {finals.map(f => (
-      <Card key={f.classId} className="mb-4" title={`🎖️ ${f.className} · ${f.academicYear}`} action={<button className="btn btn-primary btn-sm" onClick={() => save(finalReportAPI.getCard(studentId, f.classId), 'final-report-card.pdf')}>📄 Final Report Card</button>}>
+      <Card key={f.classId} className="mb-4" title={`🎖️ ${f.className} · ${f.academicYear}`} action={<button className="btn btn-primary btn-sm" onClick={() => save(finalReportAPI.getCard(studentId, f.classId), 'final-report-card.pdf')}><Icon e="📄" size={16} /> Final Report Card</button>}>
         <span>Overall</span> <strong>{f.percentage}%</strong> · <span>Grade</span> <strong>{f.grade || '—'}</strong> · <span>Rank</span> <strong>{f.rank || '—'}</strong> · <span className={`badge badge-${f.result === 'pass' ? 'success' : 'danger'}`}>{titleCase(f.result)}</span>
       </Card>
     ))}
     {exams.map(e => (
-      <Card key={e._id} className="mb-4" title={`${e.name} · ${e.className}`} action={e.admitCardsReleased && <button className="btn btn-primary btn-sm" onClick={() => save(examAPI.getAdmitCardsPdf(e._id, [studentId]), 'admit-card.pdf')}>🎫 Admit Card</button>}>
+      <Card key={e._id} className="mb-4" title={`${e.name} · ${e.className}`} action={e.admitCardsReleased && <button className="btn btn-primary btn-sm" onClick={() => save(examAPI.getAdmitCardsPdf(e._id, [studentId]), 'admit-card.pdf')}><Icon e="🎫" size={16} /> Admit Card</button>}>
         <div className="table-wrapper"><table><thead><tr><th>Subject</th><th>Date</th><th>Time</th><th>Marks</th></tr></thead>
           <tbody>{e.subjects.map(s => <tr key={s._id}><td>{s.subjectName}</td><td>{fmtDate(s.examDate || e.startDate)}</td><td>{s.startTime || '—'}</td><td>{s.maxMarks}</td></tr>)}</tbody></table></div>
       </Card>
@@ -91,9 +92,9 @@ function Results({ studentId }) {
     {!results.length ? <EmptyState icon="📝" title="No results yet" description="Results appear here once the school publishes them." /> : results.map(r => {
       const [label, color] = RESULT[r.result] || ['PENDING', 'var(--gray-500)'];
       return (
-        <Card key={r._id} className="mb-4" title={r.examName} action={<button className="btn btn-ghost btn-sm" onClick={() => save(examAPI.getReportCard(r.examId?._id, studentId), `report-card-${r.examName}.pdf`)}>📄 Report Card</button>}>
+        <Card key={r._id} className="mb-4" title={r.examName} action={<button className="btn btn-ghost btn-sm" onClick={() => save(examAPI.getReportCard(r.examId?._id, studentId), `report-card-${r.examName}.pdf`)}><Icon e="📄" size={16} /> Report Card</button>}>
           <div className="grid-4 mb-4">{[['Overall', `${r.obtainedPercentage}%`], ['Marks', `${r.totalMarks}/${r.totalMaxMarks}`], ['Result', label, color], ['Rank', r.rank || '—']].map(([l, v, c]) => (
-            <div key={l} style={{ textAlign: 'center' }}><div style={{ fontSize: '1.5rem', fontWeight: 700, color: c }}>{v}</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-500)' }}>{l}</div></div>
+            <div key={l} style={{ textAlign: 'center' }}><div style={{ fontSize: '1.5rem', fontWeight: 700, color: c }}>{v}</div><div style={{ fontSize: '0.92rem', color: 'var(--gray-500)' }}>{l}</div></div>
           ))}</div>
           <ProgressBar value={r.obtainedPercentage || 0} />
           <div className="table-wrapper mt-4"><table><thead><tr><th>Subject</th><th>Marks</th><th>Out of</th><th>Pass marks</th><th>Grade</th></tr></thead>
@@ -110,10 +111,10 @@ export function TimetableView({ schedule = [], showClass }) {
   if (!days.length) return <EmptyState icon="📅" title="No timetable yet" description="The school has not set the timetable." />;
   return days.map(([day, periods]) => (
     <Card key={day} title={day} className="mb-4"><div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{periods.map((p, i) => (
-      <div key={i} style={{ border: '1px solid var(--gray-200)', background: p.isBreak ? 'var(--gray-100)' : 'var(--gray-50)', borderRadius: 10, padding: '10px 14px', minWidth: 130 }}>
-        <strong style={{ fontSize: '0.9rem' }}>{p.isBreak ? `☕ ${p.breakLabel || 'Break'}` : p.subject}</strong>
-        <div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{p.startTime} – {p.endTime}</div>
-        <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{showClass ? `${p.className || ''} ${p.section || ''}` : p.teacherName}</div>
+      <div key={i} style={{ border: '1px solid var(--gray-200)', background: p.isBreak ? 'var(--gray-100)' : 'var(--gray-50)', borderRadius: 10, padding: '10px 14px', flex: '1 1 130px', maxWidth: 260 }}>
+        <strong style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 6 }}>{withIcon(p.isBreak ? `☕ ${p.breakLabel || 'Break'}` : p.subject)}</strong>
+        <div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{p.startTime} – {p.endTime}</div>
+        <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{showClass ? `${p.className || ''} ${p.section || ''}` : p.teacherName}</div>
       </div>
     ))}</div></Card>
   ));
@@ -151,7 +152,7 @@ export function MyLeaves({ studentId, mine }) {
       {!leaves.length ? <p style={{ textAlign: 'center', padding: 24, color: 'var(--gray-500)' }}>No leave requests yet.</p> : <div className="table-wrapper"><table>
         <thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Reason</th><th>Status</th><th /></tr></thead>
         <tbody>{leaves.map(l => <tr key={l._id}><td>{titleCase(l.leaveType)}</td><td>{fmtDate(l.fromDate)}{l.totalDays > 1 && ` to ${fmtDate(l.toDate)}`}</td><td>{l.totalDays}</td><td>{l.reason}</td>
-          <td><span className={`badge badge-${LEAVE_COLOR[l.status]}`}>{l.status}</span>{l.rejectionReason && <div style={{ fontSize: '0.75rem', color: 'var(--danger)' }}>{l.rejectionReason}</div>}</td>
+          <td><span className={`badge badge-${LEAVE_COLOR[l.status]}`}>{l.status}</span>{l.rejectionReason && <div style={{ fontSize: '0.88rem', color: 'var(--danger)' }}>{l.rejectionReason}</div>}</td>
           <td>{l.status === 'pending' && <button className="btn btn-ghost btn-sm" onClick={() => cancel(l._id)}>Cancel</button>}</td></tr>)}</tbody></table></div>}
       <Modal isOpen={!!form} onClose={() => setForm(null)} title="Apply for Leave" footer={<><button className="btn btn-ghost" onClick={() => setForm(null)}>Close</button><button className="btn btn-primary" onClick={apply} disabled={saving}>{saving ? 'Sending...' : 'Send Request'}</button></>}>
         {form && <div className="form-grid">

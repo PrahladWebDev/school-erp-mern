@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useParams, useNavigate } from 'react-router-dom';
 import { studentAPI, feesAPI, examAPI, attendanceAPI } from '../../api';
 import { Card, PageLoader, Tabs, ProgressBar, Modal } from '../../components/common';
@@ -118,8 +119,8 @@ export default function StudentDetail() {
 
   const Row = ({ label, value }) => (
     <div style={{ display: 'flex', padding: '9px 0', borderBottom: '1px solid var(--gray-100)' }}>
-      <span style={{ width: 160, color: 'var(--gray-500)', fontSize: '0.875rem', flexShrink: 0 }}>{label}</span>
-      <span style={{ fontWeight: 500, fontSize: '0.875rem' }}>{value || '—'}</span>
+      <span style={{ width: 160, color: 'var(--gray-500)', fontSize: '0.97rem', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontWeight: 500, fontSize: '0.97rem' }}>{value || '—'}</span>
     </div>
   );
 
@@ -135,20 +136,20 @@ export default function StudentDetail() {
         </div>
         <div className="row-actions">
           <button className="btn btn-ghost" onClick={() => navigate(-1)}>← Back</button>
-          <button className="btn btn-ghost" onClick={() => handleReset()} disabled={resetting}>🔑 Reset Login</button>
+          <button className="btn btn-ghost" onClick={() => handleReset()} disabled={resetting}><Icon e="🔑" size={16} /> Reset Login</button>
           {student.status === 'active'
-            ? <button className="btn btn-outline" onClick={() => navigate(`/admin/fees/collect/${id}`)}>💰 Collect Fee</button>
+            ? <button className="btn btn-outline" onClick={() => navigate(`/admin/fees/collect/${id}`)}><Icon e="💰" size={16} /> Collect Fee</button>
             : student.status !== 'transferred' && <button className="btn btn-outline" onClick={() => changeStatus('active')}>Make Active</button>}
           <button className="btn btn-primary" onClick={() => navigate(`/admin/students/${id}/edit`)}>Edit</button>
         </div>
       </div>
 
       <div className="row-actions mb-4">
-        <button className="btn btn-ghost btn-sm" onClick={() => certificate('bonafide')}>📄 Bonafide</button>
-        <button className="btn btn-ghost btn-sm" onClick={() => certificate('character')}>📄 Character</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => certificate('bonafide')}><Icon e="📄" size={16} /> Bonafide</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => certificate('character')}><Icon e="📄" size={16} /> Character</button>
         {student.transferDetails?.tcNumber
-          ? <button className="btn btn-ghost btn-sm" onClick={() => certificate('tc')}>📄 Download TC ({student.transferDetails.tcNumber})</button>
-          : <button className="btn btn-ghost btn-sm" onClick={() => setTcForm({ reason: '', toSchool: '', date: todayStr(), conduct: 'Good' })}>🚪 Issue TC</button>}
+          ? <button className="btn btn-ghost btn-sm" onClick={() => certificate('tc')}><Icon e="📄" size={16} /> Download TC ({student.transferDetails.tcNumber})</button>
+          : <button className="btn btn-ghost btn-sm" onClick={() => setTcForm({ reason: '', toSchool: '', date: todayStr(), conduct: 'Good' })}><Icon e="🚪" size={16} /> Issue TC</button>}
         {student.status === 'active' && <>
           <button className="btn btn-ghost btn-sm" onClick={() => changeStatus('graduated')}>Mark Passed Out</button>
           <button className="btn btn-ghost btn-sm" onClick={() => changeStatus('dropout')}>Mark Dropout</button>
@@ -186,7 +187,7 @@ export default function StudentDetail() {
                 <Row label={`Guardian ${i + 1}`} value={`${g.name} (${g.relation})`} />
                 <Row label="Guardian Mobile" value={g.mobile} />
                 {(g.mobile || g.email) && <Row label="Parent Login" value={
-                  <button className="btn btn-ghost btn-sm" disabled={resetting} onClick={() => handleReset(g._id)}>{g.userId ? '🔑 Reset password' : '+ Create login'}</button>} />}
+                  <button className="btn btn-ghost btn-sm" disabled={resetting} onClick={() => handleReset(g._id)}>{withIcon(g.userId ? '🔑 Reset password' : '+ Create login')}</button>} />}
               </div>
             ))}
           </Card>
@@ -214,11 +215,11 @@ export default function StudentDetail() {
             </table></div>
           }
           {receipts.length > 0 && <>
-            <h4 style={{ margin: '20px 0 8px', fontSize: '0.9rem' }}>Receipts</h4>
+            <h4 style={{ margin: '20px 0 8px', fontSize: '1rem' }}>Receipts</h4>
             <div className="row-actions">
               {receipts.map(rc => (
                 <button key={rc._id} className="btn btn-ghost btn-sm" onClick={() => downloadPdf(feesAPI.getReceipt(rc.receiptNumber), `${rc.receiptNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>
-                  📄 {rc.receiptNumber} · {inr(rc.totalAmount)}{rc.status === 'cancelled' ? ' (cancelled)' : ''}
+                  <Icon e="📄" size={16} /> {rc.receiptNumber} · {inr(rc.totalAmount)}{rc.status === 'cancelled' ? ' (cancelled)' : ''}
                 </button>
               ))}
             </div>
@@ -241,7 +242,7 @@ export default function StudentDetail() {
             ? <p style={{ color: 'var(--gray-400)', textAlign: 'center', padding: 24 }}>No documents uploaded. JPG, PNG or PDF, up to 5 MB.</p>
             : student.documents.map(d => (
               <div key={d._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
-                <div><strong>{titleCase(d.type)}</strong> <span style={{ color: 'var(--gray-500)', fontSize: '0.8rem' }}>{d.name} · {fmtDate(d.uploadedAt)}</span></div>
+                <div><strong>{titleCase(d.type)}</strong> <span style={{ color: 'var(--gray-500)', fontSize: '0.92rem' }}>{d.name} · {fmtDate(d.uploadedAt)}</span></div>
                 <div className="row-actions">
                   <a className="btn btn-ghost btn-sm" href={d.url} target="_blank" rel="noreferrer">Open</a>
                   <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => removeDocument(d._id)}>Remove</button>
@@ -259,11 +260,11 @@ export default function StudentDetail() {
             const label = { pass: 'PASS', fail: 'FAIL', absent: 'ABSENT' }[result.result] || 'PENDING';
             return (
               <Card key={result._id} title={result.examName || result.examId?.name || 'Exam'} className="mb-4" action={
-                label !== 'PENDING' && <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(examAPI.getReportCard(result.examId?._id, id), `report-card-${student.admissionNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 Report Card</button>}>
+                label !== 'PENDING' && <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(examAPI.getReportCard(result.examId?._id, id), `report-card-${student.admissionNumber}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> Report Card</button>}>
                 <div style={{ display: 'flex', gap: 32, marginBottom: 12 }}>
-                  <div><div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary)' }}>{pct}%</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>Score</div></div>
-                  <div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{result.totalMarks}/{result.totalMaxMarks}</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>Marks</div></div>
-                  <div><div style={{ fontSize: '1.3rem', fontWeight: 700, color: result.result === 'pass' ? 'var(--success)' : result.result === 'fail' ? 'var(--danger)' : 'var(--gray-500)' }}>{label}</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>Result</div></div>
+                  <div><div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary)' }}>{pct}%</div><div style={{ fontSize: '0.92rem', color: 'var(--gray-400)' }}>Score</div></div>
+                  <div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{result.totalMarks}/{result.totalMaxMarks}</div><div style={{ fontSize: '0.92rem', color: 'var(--gray-400)' }}>Marks</div></div>
+                  <div><div style={{ fontSize: '1.3rem', fontWeight: 700, color: result.result === 'pass' ? 'var(--success)' : result.result === 'fail' ? 'var(--danger)' : 'var(--gray-500)' }}>{label}</div><div style={{ fontSize: '0.92rem', color: 'var(--gray-400)' }}>Result</div></div>
                 </div>
                 <ProgressBar value={pct} />
                 {result.marks?.length > 0 && (
@@ -304,7 +305,7 @@ export default function StudentDetail() {
               <tbody>
                 {[...student.promotionHistory].reverse().map((h, i) => (
                   <tr key={i}>
-                    <td style={{ color: 'var(--gray-400)', fontSize: '0.8rem' }}>{student.promotionHistory.length - i}</td>
+                    <td style={{ color: 'var(--gray-400)', fontSize: '0.92rem' }}>{student.promotionHistory.length - i}</td>
                     <td>{h.fromClassName || '—'}{h.fromSection ? ` / ${h.fromSection}` : ''}</td>
                     <td>
                       <span style={{ color: 'var(--success)', fontWeight: 600 }}>
@@ -312,10 +313,10 @@ export default function StudentDetail() {
                       </span>
                     </td>
                     <td>
-                      <span style={{ fontSize: '0.8rem' }}>{h.fromAcademicYear} → {h.toAcademicYear}</span>
+                      <span style={{ fontSize: '0.92rem' }}>{h.fromAcademicYear} → {h.toAcademicYear}</span>
                     </td>
-                    <td style={{ fontSize: '0.8rem', color: 'var(--gray-500)' }}>
-                      {h.promotedAt ? new Date(h.promotedAt).toLocaleDateString('en-IN') : '—'}
+                    <td style={{ fontSize: '0.92rem', color: 'var(--gray-500)' }}>
+                      {h.promotedAt ? fmtDate(h.promotedAt) : '—'}
                     </td>
                   </tr>
                 ))}

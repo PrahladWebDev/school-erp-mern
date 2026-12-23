@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { withIcon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
 import { superAdminAPI } from '../../api';
 import { StatCard, Card, PageLoader } from '../../components/common';
@@ -78,13 +79,13 @@ export default function SuperAdminDashboard() {
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className="btn btn-ghost" onClick={handleSyncStats} disabled={syncing} title="Recalculate student/teacher counts from each school DB">
-            {syncing ? '⏳ Syncing...' : '🔄 Sync Stats'}
+            {withIcon(syncing ? '⏳ Syncing...' : '🔄 Sync Stats')}
           </button>
           <button className="btn btn-ghost" onClick={handleClearCache} disabled={clearingCache} title="Close cached tenant DB connections (forces a fresh reconnect)">
-            {clearingCache ? '⏳ Clearing...' : `🧹 Clear Cache${cacheCount !== null ? ` (${cacheCount})` : ''}`}
+            {withIcon(clearingCache ? '⏳ Clearing...' : `🧹 Clear Cache${cacheCount !== null ? ` (${cacheCount})` : ''}`)}
           </button>
           <button className="btn btn-ghost" onClick={handleMigrateDbUris} disabled={migrating} title="After changing MONGO_GLOBAL_URI in .env, run this to update all school DB URIs">
-            {migrating ? '⏳ Migrating...' : '🔁 Migrate DB URIs'}
+            {withIcon(migrating ? '⏳ Migrating...' : '🔁 Migrate DB URIs')}
           </button>
           <button className="btn btn-primary" onClick={() => navigate('/super-admin/schools/create')}>
             + Create School
@@ -93,10 +94,10 @@ export default function SuperAdminDashboard() {
       </div>
 
       <div className="grid-4 mb-5">
-        <StatCard icon="🏫" label="Total Schools"  value={overview.totalSchools}  color="#1e3a5f" bg="#e8f0fe" />
-        <StatCard icon="✅" label="Active Schools" value={overview.activeSchools}  color="#16a34a" bg="#f0fdf4" />
-        <StatCard icon="👨‍🎓" label="Total Students" value={overview.totalStudents?.toLocaleString()} color="#0284c7" bg="#f0f9ff" />
-        <StatCard icon="👩‍🏫" label="Total Teachers" value={overview.totalTeachers?.toLocaleString()} color="#7c3aed" bg="#f5f3ff" />
+        <StatCard icon="🏫" label="Total Schools"  value={overview.totalSchools}  />
+        <StatCard icon="✅" label="Active Schools" value={overview.activeSchools}  color="var(--success)" bg="var(--success-bg)" />
+        <StatCard icon="👨‍🎓" label="Total Students" value={overview.totalStudents?.toLocaleString()} color="var(--info)" bg="var(--info-bg)" />
+        <StatCard icon="👩‍🏫" label="Total Teachers" value={overview.totalTeachers?.toLocaleString()} color="var(--info)" bg="var(--info-bg)" />
       </div>
 
       <div className="grid-2">
@@ -106,8 +107,8 @@ export default function SuperAdminDashboard() {
           {recentSchools.map(school => (
             <div key={school._id} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'10px 0', borderBottom:'1px solid var(--gray-100)' }}>
               <div>
-                <div style={{ fontWeight:600, fontSize:'0.9rem' }}>{school.name}</div>
-                <div style={{ fontSize:'0.75rem', color:'var(--gray-400)' }}>{school.schoolCode} &bull; {school.address?.district}</div>
+                <div style={{ fontWeight:600, fontSize: '1rem' }}>{school.name}</div>
+                <div style={{ fontSize: '0.88rem', color:'var(--gray-400)' }}>{school.schoolCode} &bull; {school.address?.district}</div>
               </div>
               <span className={`badge badge-${school.status === 'active' ? 'success' : 'gray'}`}>{school.status}</span>
             </div>
@@ -121,8 +122,8 @@ export default function SuperAdminDashboard() {
             return (
               <div key={p._id} style={{ marginBottom:14 }}>
                 <div style={{ display:'flex', justifyContent:'space-between', marginBottom:4 }}>
-                  <span style={{ fontSize:'0.875rem', fontWeight:500, textTransform:'capitalize' }}>{p._id}</span>
-                  <span style={{ fontSize:'0.8rem', color:'var(--gray-500)' }}>{p.count} ({pct}%)</span>
+                  <span style={{ fontSize: '0.97rem', fontWeight:500, textTransform:'capitalize' }}>{p._id}</span>
+                  <span style={{ fontSize: '0.92rem', color:'var(--gray-500)' }}>{p.count} ({pct}%)</span>
                 </div>
                 <div className="progress-bar">
                   <div className="progress-fill" style={{ width:`${pct}%`, background: colors[p._id] || '#6b7280' }} />

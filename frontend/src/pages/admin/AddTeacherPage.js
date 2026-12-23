@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useNavigate, useParams } from 'react-router-dom';
 import { teacherAPI } from '../../api';
 import { Card, Modal, PageLoader } from '../../components/common';
@@ -147,18 +148,18 @@ export default function AddTeacherPage() {
           }}>
             {photoPreview
               ? <img src={photoPreview} alt="Preview" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
-              : <span style={{ fontSize:32 }}>📷</span>}
+              : <span style={{ fontSize:32 }}><Icon e="📷" size={16} /></span>}
           </div>
           <div>
             <p style={{ fontWeight:600, marginBottom:4 }}>Upload Teacher Photo</p>
-            <p style={{ fontSize:'0.8rem', color:'var(--gray-500)', marginBottom:8 }}>JPG, PNG or WebP. Max 2MB.</p>
+            <p style={{ fontSize: '0.92rem', color:'var(--gray-500)', marginBottom:8 }}>JPG, PNG or WebP. Max 2MB.</p>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => photoRef.current.click()}>
-              {photoPreview ? '🔄 Change Photo' : '📤 Choose Photo'}
+              {withIcon(photoPreview ? '🔄 Change Photo' : '📤 Choose Photo')}
             </button>
             {photoPreview && (
               <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft:8, color:'var(--danger)' }}
                 onClick={() => { setPhotoFile(null); setPhotoPreview(null); photoRef.current.value = ''; }}>
-                ✕ Remove
+                <Icon e="✕" size={16} /> Remove
               </button>
             )}
           </div>
@@ -187,7 +188,7 @@ export default function AddTeacherPage() {
         </div>
         {/* Address */}
         <div style={{ marginTop: 16 }}>
-          <p style={{ fontWeight: 600, fontSize: '0.85rem', marginBottom: 10, color: 'var(--gray-600)' }}>Address</p>
+          <p style={{ fontWeight: 600, fontSize: '0.95rem', marginBottom: 10, color: 'var(--gray-600)' }}>Address</p>
           <div className="form-grid">
             <AddressField label="Address Line" fieldKey="line1" value={form.address.line1} onChange={handleAddressChange} />
             <AddressField label="Village" fieldKey="village" value={form.address.village} onChange={handleAddressChange} />
@@ -248,16 +249,16 @@ export default function AddTeacherPage() {
         footer={<button className="btn btn-primary" onClick={() => { setCredsModal(null); navigate('/admin/teachers'); }}>Done</button>}>
         {credsModal && (
           <div>
-            <div style={{ marginBottom: 16, padding: 12, background: '#f0fdf4', borderRadius: 8, border: '1px solid #bbf7d0' }}>
+            <div style={{ marginBottom: 16, padding: 12, background: 'var(--success-bg)', borderRadius: 8, border: '1px solid #bbf7d0' }}>
               <strong>{credsModal.name}</strong> has been added successfully.
             </div>
-            <p style={{ fontWeight: 600, marginBottom: 12 }}>🔑 Login credentials:</p>
+            <p style={{ fontWeight: 600, marginBottom: 12 }}><Icon e="🔑" size={16} /> Login credentials:</p>
             <div style={{ background: 'var(--gray-50)', borderRadius: 8, padding: 14, border: '1px solid var(--gray-200)' }}>
               <span className="badge badge-primary" style={{ marginBottom: 10, display: 'inline-block' }}>Teacher</span>
-              <div style={{ fontSize: '0.875rem' }}>
-                <div>📧 <strong>Email:</strong> <code style={{ background: '#fff', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)' }}>{credsModal.email}</code></div>
+              <div style={{ fontSize: '0.97rem' }}>
+                <div><Icon e="📧" size={16} /> <strong>Email:</strong> <code style={{ background: 'var(--surface)', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)' }}>{credsModal.email}</code></div>
                 {credsModal.password && (
-                  <div style={{ marginTop: 4 }}>🔒 <strong>Password:</strong> <code style={{ background: '#fff', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)', color: 'var(--primary)' }}>{credsModal.password}</code></div>
+                  <div style={{ marginTop: 4 }}><Icon e="🔒" size={16} /> <strong>Password:</strong> <code style={{ background: 'var(--surface)', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)', color: 'var(--primary)' }}>{credsModal.password}</code></div>
                 )}
               </div>
             </div>
@@ -265,10 +266,10 @@ export default function AddTeacherPage() {
               <button className="btn btn-ghost w-full mt-2" onClick={() => {
                 navigator.clipboard?.writeText(`Email: ${credsModal.email}\nPassword: ${credsModal.password}`);
                 toast.success('Copied!');
-              }}>📋 Copy Credentials</button>
+              }}><Icon e="📋" size={16} /> Copy Credentials</button>
             )}
-            <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginTop: 8 }}>
-              ⚠️ Save this password now. Use "Reset Login" on the teacher profile to regenerate if lost.
+            <p style={{ fontSize: '0.92rem', color: 'var(--danger)', marginTop: 8 }}>
+              <Icon e="⚠️" size={16} /> Save this password now. Use "Reset Login" on the teacher profile to regenerate if lost.
             </p>
           </div>
         )}

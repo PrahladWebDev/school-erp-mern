@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { noticeAPI } from '../../api';
 import { Card, SearchInput, Pagination, PageLoader, EmptyState, Modal } from '../../components/common';
+import { fmtDate } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 const CATEGORY_COLORS = {
@@ -55,7 +57,7 @@ export default function NoticesPage() {
     <div>
       <div className="page-header">
         <div className="page-header-left"><h1>Notice Board</h1><p>{pagination.total || 0} notices</p></div>
-        {canCreate && <button className="btn btn-primary" onClick={() => setCreateModal(true)}>📢 Post Notice</button>}
+        {canCreate && <button className="btn btn-primary" onClick={() => setCreateModal(true)}><Icon e="📢" size={16} /> Post Notice</button>}
       </div>
 
       <div className="card mb-5">
@@ -77,19 +79,19 @@ export default function NoticesPage() {
               <div key={n._id} className="card" style={{ cursor:'pointer', borderTop:`3px solid var(--${CATEGORY_COLORS[n.category] || 'gray'})` }}
                 onClick={() => setSelected(n)}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:8 }}>
-                  <h3 translate="no" style={{ fontSize:'0.95rem', fontWeight:600, flex:1 }}>{n.isPinned && '📌 '}{n.title}</h3>
+                  <h3 translate="no" style={{ fontSize: '0.95rem', fontWeight:600, flex:1 }}>{withIcon(n.isPinned && '📌 ')}{n.title}</h3>
                   <span className={`badge badge-${CATEGORY_COLORS[n.category] || 'gray'}`} style={{ flexShrink:0 }}>{n.category}</span>
                 </div>
-                <p translate="no" style={{ fontSize:'0.8rem', color:'var(--gray-500)', marginTop:8, lineHeight:1.6,
+                <p translate="no" style={{ fontSize: '0.92rem', color:'var(--gray-500)', marginTop:8, lineHeight:1.6,
                   overflow:'hidden', display:'-webkit-box', WebkitLineClamp:3, WebkitBoxOrient:'vertical' }}>
                   {n.content}
                 </p>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:12 }}>
-                  <span style={{ fontSize:'0.72rem', color:'var(--gray-400)' }}>
+                  <span style={{ fontSize: '0.85rem', color:'var(--gray-400)' }}>
                     {new Date(n.publishDate).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })}
                   </span>
                   {n.expiryDate && (
-                    <span style={{ fontSize:'0.7rem', color:'var(--warning)' }}>
+                    <span style={{ fontSize: '0.85rem', color:'var(--warning)' }}>
                       Expires: {new Date(n.expiryDate).toLocaleDateString('en-IN', { day:'2-digit', month:'short' })}
                     </span>
                   )}
@@ -109,11 +111,11 @@ export default function NoticesPage() {
               <span className={`badge badge-${CATEGORY_COLORS[selected.category]||'gray'}`}>{selected.category}</span>
               {(selected.targetAudience||[]).map(a => <span key={a} className="badge badge-gray">{a}</span>)}
             </div>
-            <div translate="no" style={{ lineHeight:1.8, color:'var(--gray-700)', whiteSpace:'pre-wrap', fontSize:'0.925rem' }}>
+            <div translate="no" style={{ lineHeight:1.8, color:'var(--gray-700)', whiteSpace:'pre-wrap', fontSize: '0.925rem' }}>
               {selected.content}
             </div>
-            <div style={{ marginTop:20, paddingTop:16, borderTop:'1px solid var(--gray-100)', fontSize:'0.8rem', color:'var(--gray-400)' }}>
-              Posted by {selected.createdByName} on {new Date(selected.publishDate).toLocaleDateString('en-IN')}
+            <div style={{ marginTop:20, paddingTop:16, borderTop:'1px solid var(--gray-100)', fontSize: '0.92rem', color:'var(--gray-400)' }}>
+              Posted by {selected.createdByName} on {fmtDate(selected.publishDate)}
             </div>
           </div>
         )}

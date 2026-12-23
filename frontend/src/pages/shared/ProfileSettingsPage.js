@@ -1,44 +1,22 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useSelector, useDispatch } from 'react-redux';
 import { studentAPI, teacherAPI, parentAPI, authAPI } from '../../api';
-import { Card, PageLoader } from '../../components/common';
+import { Card, PageLoader, Tabs } from '../../components/common';
 import { fetchMe } from '../../store/slices/authSlice';
 import LangSwitch from '../../components/common/LangSwitch';
 import { ROLE_COLORS, ROLE_LABELS, isOffice } from '../../utils/roles';
+import { fmtDate } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 // ─── Theme palettes ──────────────────────────────────────────────────────────
+// `night` is the lighter shade used on dark backgrounds
 const THEMES = [
-  {
-    id: 'default',
-    label: 'Ocean Blue',
-    primary: '#1e3a5f', primaryLight: '#2d5282', primaryDark: '#142a47',
-    accent: '#f5a623', sidebar: '#1e3a5f',
-  },
-  {
-    id: 'emerald',
-    label: 'Emerald',
-    primary: '#065f46', primaryLight: '#047857', primaryDark: '#064e3b',
-    accent: '#fbbf24', sidebar: '#065f46',
-  },
-  {
-    id: 'violet',
-    label: 'Violet',
-    primary: '#4c1d95', primaryLight: '#6d28d9', primaryDark: '#3b0764',
-    accent: '#f59e0b', sidebar: '#4c1d95',
-  },
-  {
-    id: 'rose',
-    label: 'Rose',
-    primary: '#881337', primaryLight: '#be123c', primaryDark: '#4c0519',
-    accent: '#f97316', sidebar: '#881337',
-  },
-  {
-    id: 'slate',
-    label: 'Slate',
-    primary: '#1e293b', primaryLight: '#334155', primaryDark: '#0f172a',
-    accent: '#38bdf8', sidebar: '#1e293b',
-  },
+  { id: 'default', label: 'School Green', primary: '#17503c', primaryLight: '#1f6b50', primaryDark: '#0f3a2b', accent: '#f2a71b', night: '#2f8f6b' },
+  { id: 'emerald', label: 'Royal Blue',   primary: '#1f4aa8', primaryLight: '#2b5fd0', primaryDark: '#15306b', accent: '#f2a71b', night: '#4d7fe6' },
+  { id: 'violet',  label: 'Violet',       primary: '#54329b', primaryLight: '#6b45bd', primaryDark: '#35206a', accent: '#f2a71b', night: '#8a68d8' },
+  { id: 'rose',    label: 'Maroon',       primary: '#8a1c34', primaryLight: '#a92a45', primaryDark: '#5a1122', accent: '#f0a92e', night: '#d0506c' },
+  { id: 'slate',   label: 'Slate',        primary: '#33424d', primaryLight: '#475a67', primaryDark: '#1f2a32', accent: '#4fb0e0', night: '#6b8496' },
 ];
 
 const FONT_SIZES = [
@@ -51,7 +29,9 @@ const FONT_SIZES = [
 export function applyTheme(settings) {
   const root = document.documentElement;
   const theme = THEMES.find(t => t.id === settings.theme) || THEMES[0];
-  root.style.setProperty('--primary',       theme.primary);
+  const main = settings.darkMode ? theme.night : theme.primary;
+  root.style.setProperty('--primary',       main);
+  root.style.setProperty('--primary-soft',  `${main}${settings.darkMode ? '33' : '14'}`);
   root.style.setProperty('--primary-light', theme.primaryLight);
   root.style.setProperty('--primary-dark',  theme.primaryDark);
   root.style.setProperty('--accent',        theme.accent);
@@ -78,8 +58,8 @@ export function loadAppSettings(userId) {
 // ─── Info row ─────────────────────────────────────────────────────────────────
 const Row = ({ label, value }) => (
   <div style={{ display: 'flex', padding: '10px 0', borderBottom: '1px solid var(--gray-100)' }}>
-    <span style={{ width: 180, color: 'var(--gray-500)', fontSize: '0.875rem', flexShrink: 0 }}>{label}</span>
-    <span style={{ fontWeight: 500, fontSize: '0.875rem', textTransform: 'capitalize' }}>{value || '—'}</span>
+    <span style={{ width: 'min(180px, 40%)', color: 'var(--gray-500)', fontSize: '0.97rem', flexShrink: 0 }}>{label}</span>
+    <span style={{ fontWeight: 500, fontSize: '0.97rem', overflowWrap: 'anywhere', minWidth: 0 }}>{value || '—'}</span>
   </div>
 );
 
@@ -99,7 +79,7 @@ const Toggle = ({ checked, onChange, label }) => (
         transition: 'left 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,.2)',
       }} />
     </div>
-    <span style={{ fontSize: '0.875rem', color: 'var(--gray-700)' }}>{label}</span>
+    <span style={{ fontSize: '0.97rem', color: 'var(--gray-700)' }}>{label}</span>
   </label>
 );
 
@@ -220,11 +200,11 @@ export default function ProfileSettingsPage() {
           <div>
             <div style={{ fontWeight: 700, fontSize: '1.2rem' }}>{user?.name}</div>
             <div style={{ marginTop: 4, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ background: `${color}18`, color, fontSize: '0.75rem', fontWeight: 600, padding: '2px 10px', borderRadius: 20 }}>
+              <span style={{ background: `${color}18`, color, fontSize: '0.88rem', fontWeight: 600, padding: '2px 10px', borderRadius: 20 }}>
                 {ROLE_LABELS[role]}
               </span>
               {user?.email && (
-                <span style={{ color: 'var(--gray-500)', fontSize: '0.8rem' }}>{user.email}</span>
+                <span style={{ color: 'var(--gray-500)', fontSize: '0.92rem' }}>{user.email}</span>
               )}
             </div>
           </div>
@@ -232,23 +212,7 @@ export default function ProfileSettingsPage() {
       </Card>
 
       {/* Tab nav */}
-      <div style={{ display: 'flex', gap: 4, marginTop: 20, marginBottom: 4, background: 'var(--gray-100)', borderRadius: 12, padding: 4 }}>
-        {TABS.map(t => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            style={{
-              flex: 1, padding: '9px 12px', borderRadius: 9, fontWeight: 600,
-              fontSize: '0.8rem', border: 'none', cursor: 'pointer', transition: 'all 0.2s',
-              background: tab === t.key ? '#fff' : 'transparent',
-              color: tab === t.key ? 'var(--primary)' : 'var(--gray-500)',
-              boxShadow: tab === t.key ? 'var(--shadow-sm)' : 'none',
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <div className="mt-4"><Tabs tabs={TABS} activeTab={tab} onTab={setTab} /></div>
 
       {/* ── TAB: Profile ── */}
       {tab === 'profile' && (
@@ -260,13 +224,13 @@ export default function ProfileSettingsPage() {
               <Row label="Class" value={`${profile.class?.name || ''} ${profile.section ? '· ' + profile.section : ''}`} />
               <Row label="Academic Year" value={profile.academicYear} />
               <Row label="Gender" value={profile.gender} />
-              <Row label="Date of Birth" value={profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString('en-IN') : null} />
+              <Row label="Date of Birth" value={profile.dateOfBirth ? fmtDate(profile.dateOfBirth) : null} />
               <Row label="Blood Group" value={profile.bloodGroup} />
               <Row label="Category" value={profile.category} />
               <Row label="Mobile" value={profile.mobile} />
               {profile.guardians?.length > 0 && (
                 <>
-                  <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--gray-600)', marginTop: 16, marginBottom: 4 }}>Guardian</div>
+                  <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--gray-600)', marginTop: 16, marginBottom: 4 }}>Guardian</div>
                   <Row label="Name" value={profile.guardians[0].name} />
                   <Row label="Relation" value={profile.guardians[0].relation} />
                   <Row label="Mobile" value={profile.guardians[0].mobile} />
@@ -283,7 +247,7 @@ export default function ProfileSettingsPage() {
               <Row label="Qualification" value={profile.qualification} />
               <Row label="Experience" value={profile.experience != null ? `${profile.experience} years` : null} />
               <Row label="Employment Type" value={profile.employmentType?.replace(/_/g, ' ')} />
-              <Row label="Joining Date" value={profile.joiningDate ? new Date(profile.joiningDate).toLocaleDateString('en-IN') : null} />
+              <Row label="Joining Date" value={profile.joiningDate ? fmtDate(profile.joiningDate) : null} />
               <Row label="Subjects" value={profile.subjects?.join(', ')} />
               <Row label="Mobile" value={profile.mobile} />
               <Row label="Gender" value={profile.gender} />
@@ -293,11 +257,11 @@ export default function ProfileSettingsPage() {
           {role === 'parent' && profile && (
             <Card title="Children" className="mt-4">
               {profile.children.length === 0
-                ? <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem' }}>No linked children found.</p>
+                ? <p style={{ color: 'var(--gray-400)', fontSize: '0.97rem' }}>No linked children found.</p>
                 : profile.children.map((c, i) => (
                   <div key={c._id} style={{ padding: '10px 0', borderBottom: i < profile.children.length - 1 ? '1px solid var(--gray-100)' : 'none' }}>
                     <div style={{ fontWeight: 600 }}>{c.firstName} {c.lastName}</div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--gray-500)', marginTop: 2 }}>
+                    <div style={{ fontSize: '0.92rem', color: 'var(--gray-500)', marginTop: 2 }}>
                       {c.class?.name} {c.section ? `· ${c.section}` : ''} &nbsp;·&nbsp; Adm: {c.admissionNumber}
                     </div>
                   </div>
@@ -330,7 +294,7 @@ export default function ProfileSettingsPage() {
               </div>
             </div>
             <button className="btn btn-primary mt-4" onClick={handleSaveProfile} disabled={saving}>
-              {saving ? 'Saving...' : '💾 Save Changes'}
+              {withIcon(saving ? 'Saving...' : '💾 Save Changes')}
             </button>
           </Card>
         </>
@@ -358,15 +322,15 @@ export default function ProfileSettingsPage() {
                   <button type="button" onClick={f.toggle} style={{
                     position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
                     background: 'none', border: 'none', cursor: 'pointer', fontSize: '1rem', color: 'var(--gray-400)',
-                  }}>{f.show ? '🙈' : '👁️'}</button>
+                  }}>{withIcon(f.show ? '🙈' : '👁️')}</button>
                 </div>
               </div>
             ))}
-            <p style={{ fontSize: '0.78rem', color: 'var(--gray-400)', marginBottom: 12 }}>
+            <p style={{ fontSize: '0.9rem', color: 'var(--gray-400)', marginBottom: 12 }}>
               Minimum 8 characters. Use a mix of letters, numbers & symbols.
             </p>
             <button className="btn btn-primary" onClick={handleChangePassword} disabled={changingPw}>
-              {changingPw ? 'Changing...' : '🔒 Change Password'}
+              {withIcon(changingPw ? 'Changing...' : '🔒 Change Password')}
             </button>
           </div>
         </Card>
@@ -383,7 +347,7 @@ export default function ProfileSettingsPage() {
                   onClick={() => setSetting('theme', t.id)}
                   style={{
                     border: appSettings.theme === t.id ? `2.5px solid ${t.primary}` : '2px solid var(--gray-200)',
-                    borderRadius: 12, padding: 12, cursor: 'pointer', background: '#fff',
+                    borderRadius: 12, padding: 12, cursor: 'pointer', background: 'var(--surface)',
                     boxShadow: appSettings.theme === t.id ? `0 0 0 3px ${t.primary}25` : 'none',
                     transition: 'all 0.2s', textAlign: 'center',
                   }}
@@ -393,9 +357,9 @@ export default function ProfileSettingsPage() {
                     <div style={{ width: 20, height: 20, borderRadius: 6, background: t.accent }} />
                     <div style={{ width: 20, height: 20, borderRadius: 6, background: t.primaryLight }} />
                   </div>
-                  <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--gray-700)' }}>{t.label}</div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--gray-700)' }}>{t.label}</div>
                   {appSettings.theme === t.id && (
-                    <div style={{ marginTop: 4, fontSize: '0.7rem', color: t.primary, fontWeight: 700 }}>✓ Active</div>
+                    <div style={{ marginTop: 4, fontSize: '0.85rem', color: t.primary, fontWeight: 700 }}><Icon e="✓" size={16} /> Active</div>
                   )}
                 </button>
               ))}
@@ -408,7 +372,7 @@ export default function ProfileSettingsPage() {
               onChange={v => setSetting('darkMode', v)}
               label="Enable dark mode"
             />
-            <p style={{ marginTop: 8, fontSize: '0.78rem', color: 'var(--gray-400)' }}>
+            <p style={{ marginTop: 8, fontSize: '0.9rem', color: 'var(--gray-400)' }}>
               Switches the app to a darker color palette, easier on the eyes at night.
             </p>
           </Card>
@@ -428,7 +392,7 @@ export default function ProfileSettingsPage() {
                   }}
                 >
                   Aa
-                  <div style={{ fontSize: '0.7rem', marginTop: 2, opacity: 0.8 }}>{f.label}</div>
+                  <div style={{ fontSize: '0.85rem', marginTop: 2, opacity: 0.8 }}>{f.label}</div>
                 </button>
               ))}
             </div>
@@ -469,7 +433,7 @@ export default function ProfileSettingsPage() {
           </Card>
 
           <Card title="Data & Privacy" className="mt-4">
-            <div style={{ fontSize: '0.875rem', color: 'var(--gray-600)', lineHeight: 1.7 }}>
+            <div style={{ fontSize: '0.97rem', color: 'var(--gray-600)', lineHeight: 1.7 }}>
               <p>Your data is stored securely on your school's server. Settings like theme and font size are saved locally in your browser.</p>
               <button
                 className="btn btn-ghost btn-sm"
@@ -481,7 +445,7 @@ export default function ProfileSettingsPage() {
                   toast.success('Settings reset to default');
                 }}
               >
-                🗑️ Reset all settings to default
+                <Icon e="🗑️" size={16} /> Reset all settings to default
               </button>
             </div>
           </Card>

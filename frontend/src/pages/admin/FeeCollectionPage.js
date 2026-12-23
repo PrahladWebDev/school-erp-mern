@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
@@ -123,7 +124,7 @@ export default function FeeCollectionPage() {
                   <tr key={f._id}>
                     <td><input type="checkbox" checked={!!row} onChange={() => toggle(f)} aria-label={`Pay ${f.feeLabel}`} /></td>
                     <td><strong>{f.feeLabel || titleCase(f.feeType)}</strong>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{inr(f.totalAmount)}{f.discount > 0 && ` − ${inr(f.discount)} concession`}{f.paidAmount > 0 && ` · ${inr(f.paidAmount)} paid`} · {f.academicYear}</div></td>
+                      <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{inr(f.totalAmount)}{f.discount > 0 && ` − ${inr(f.discount)} concession`}{f.paidAmount > 0 && ` · ${inr(f.paidAmount)} paid`} · {f.academicYear}</div></td>
                     <td>{fmtDate(f.dueDate)}</td>
                     <td><span className={`badge badge-${STATUS_COLOR[f.status]}`}>{f.status}</span></td>
                     <td><strong>{inr(f.dueAmount)}</strong></td>
@@ -131,7 +132,7 @@ export default function FeeCollectionPage() {
                     <td>{row && <input className="form-input" style={{ width: 110 }} type="number" min="1" value={row.amount} aria-label="Amount to pay" onChange={e => setRow(f, 'amount', e.target.value)} />}</td>
                     <td><div className="row-actions">
                       {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => setConcession({ id: f._id, label: f.feeLabel, discount: f.discount || '', reason: f.discountReason || '' })}>Concession</button>}
-                      {isAdmin && !f.paymentHistory?.length && <button className="btn btn-ghost btn-sm" aria-label={`Remove ${f.feeLabel}`} onClick={() => removeFee(f)}>✕</button>}
+                      {isAdmin && !f.paymentHistory?.length && <button className="btn btn-ghost btn-sm" aria-label={`Remove ${f.feeLabel}`} onClick={() => removeFee(f)}><Icon e="✕" size={16} /></button>}
                     </div></td>
                   </tr>
                 );
@@ -162,10 +163,10 @@ export default function FeeCollectionPage() {
               <tbody>{data.receipts.map(r => (
                 <tr key={r._id} style={r.status === 'cancelled' ? { opacity: 0.6 } : undefined}>
                   <td><strong>{r.receiptNumber}</strong></td><td>{fmtDateTime(r.paymentDate)}</td>
-                  <td style={{ fontSize: '0.8rem' }}>{r.items.map(i => i.label).join(', ')}</td>
+                  <td style={{ fontSize: '0.92rem' }}>{r.items.map(i => i.label).join(', ')}</td>
                   <td>{titleCase(r.paymentMode)}</td><td><strong>{inr(r.totalAmount)}</strong></td>
                   <td><div className="row-actions">
-                    <button className="btn btn-ghost btn-sm" onClick={() => receipt(r.receiptNumber)}>📄 PDF</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => receipt(r.receiptNumber)}><Icon e="📄" size={16} /> PDF</button>
                     {r.status === 'cancelled' ? <span className="badge badge-danger" title={r.cancelReason}>Cancelled</span>
                       : isAdmin && <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => cancelReceipt(r.receiptNumber)}>Cancel</button>}
                   </div></td>
@@ -178,7 +179,7 @@ export default function FeeCollectionPage() {
         {closed.length > 0 && (
           <Card title={`Cleared fees (${closed.length})`} className="mt-4" action={<button className="btn btn-ghost btn-sm" onClick={() => setShowPaid(v => !v)}>{showPaid ? 'Hide' : 'Show'}</button>}>
             {showPaid && closed.map(f => (
-              <div key={f._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '0.875rem' }}>
+              <div key={f._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '0.97rem' }}>
                 <span>{f.feeLabel || titleCase(f.feeType)} · {f.academicYear}</span>
                 <span>{inr(f.paidAmount)} <span className={`badge badge-${STATUS_COLOR[f.status]}`}>{f.status}</span></span>
               </div>

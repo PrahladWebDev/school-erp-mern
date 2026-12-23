@@ -70,9 +70,9 @@ export default function HelpdeskPage() {
           <tbody>{data.tickets.map(t => (
             <tr key={t._id}>
               <td><strong translate="no">{t.subject}</strong>{t.priority === 'urgent' && <> <span className="badge badge-danger">Urgent</span></>}
-                <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{t.ticketNumber} · {titleCase(t.category)}</div></td>
-              <td>{t.studentName || '—'}<div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{t.className}</div></td>
-              {!family && <td>{t.raisedByName}<div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{ROLE_LABELS[t.raisedByRole]}</div></td>}
+                <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{t.ticketNumber} · {titleCase(t.category)}</div></td>
+              <td>{t.studentName || '—'}<div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{t.className}</div></td>
+              {!family && <td>{t.raisedByName}<div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{ROLE_LABELS[t.raisedByRole]}</div></td>}
               <td><span className={`badge badge-${COLOR[t.status]}`}>{titleCase(t.status)}</span></td>
               <td>{fmtDateTime(t.updatedAt)}</td>
               <td><button className="btn btn-ghost btn-sm" onClick={() => open(t)}>Open</button></td>
@@ -104,18 +104,18 @@ export default function HelpdeskPage() {
             <strong translate="no" style={{ fontSize: '1.05rem' }}>{ticket.subject}</strong>
             <span className={`badge badge-${COLOR[ticket.status]}`}>{titleCase(ticket.status)}</span>
           </div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--gray-500)', marginBottom: 12 }}>{ticket.raisedByName} · {fmtDateTime(ticket.createdAt)}{ticket.studentName && ` · ${ticket.studentName} (${ticket.className})`}</div>
+          <div style={{ fontSize: '0.92rem', color: 'var(--gray-500)', marginBottom: 12 }}>{ticket.raisedByName} · {fmtDateTime(ticket.createdAt)}{ticket.studentName && ` · ${ticket.studentName} (${ticket.className})`}</div>
           <p translate="no" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{ticket.description}</p>
           {ticket.messages.map(m => (
             <div key={m._id} style={{ borderLeft: `3px solid ${m.internal ? 'var(--warning)' : String(m.byId) === user._id ? 'var(--primary)' : 'var(--gray-300)'}`, padding: '4px 12px', margin: '10px 0' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{m.byName} · {fmtDateTime(m.at)}{m.internal && <> · <span>Staff only</span></>}</div>
+              <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{m.byName} · {fmtDateTime(m.at)}{m.internal && <> · <span>Staff only</span></>}</div>
               <div translate="no" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.text}</div>
             </div>
           ))}
           {ticket.status !== 'closed' && <>
             {family && ticket.status === 'resolved' && <div className="note note-info mt-4">Not solved? Reply here and the request opens again.</div>}
             <Field label="Reply" type="textarea" value={reply} onChange={setReply} />
-            {!family && <label style={{ fontSize: '0.85rem', display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} /> <span>Staff note, hidden from the family</span></label>}
+            {!family && <label style={{ fontSize: '0.95rem', display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} /> <span>Staff note, hidden from the family</span></label>}
           </>}
         </>}
       </Modal>

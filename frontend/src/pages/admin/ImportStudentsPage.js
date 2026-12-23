@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
@@ -105,13 +106,13 @@ export default function ImportStudentsPage() {
       </div>
 
       {!results && <Card>
-        <ol style={{ margin: '0 0 16px 18px', lineHeight: 1.9, fontSize: '0.9rem' }}>
+        <ol style={{ margin: '0 0 16px 18px', lineHeight: 1.9, fontSize: '1rem' }}>
           <li>Download the template and open it in Excel or Google Sheets.</li>
           <li>Fill one row per student. Class names must match the Classes page. Dates are DD-MM-YYYY.</li>
           <li>Save as CSV and choose the file here.</li>
         </ol>
         <div className="row-actions">
-          <button className="btn btn-outline" onClick={() => downloadCsv('students-template.csv', [COLUMNS.map(c => c[0]), COLUMNS.map(c => c[2])])}>⬇ Download Template</button>
+          <button className="btn btn-outline" onClick={() => downloadCsv('students-template.csv', [COLUMNS.map(c => c[0]), COLUMNS.map(c => c[2])])}><Icon e="⬇" size={16} /> Download Template</button>
           <label className="btn btn-primary">Choose CSV File<input type="file" accept=".csv,text/csv" hidden disabled={busy} onChange={pickFile} /></label>
         </div>
       </Card>}
@@ -139,10 +140,10 @@ export default function ImportStudentsPage() {
           {imported.length > 0 && (
             <div className="note note-warning">
               Download the login details now. The passwords cannot be shown again.
-              <div style={{ marginTop: 8 }}><button className="btn btn-primary btn-sm" onClick={saveLogins}>⬇ Download Logins</button></div>
+              <div style={{ marginTop: 8 }}><button className="btn btn-primary btn-sm" onClick={saveLogins}><Icon e="⬇" size={16} /> Download Logins</button></div>
             </div>
           )}
-          {failed.map(r => <div key={r.line} style={{ fontSize: '0.875rem', padding: '6px 0' }}><strong>Row {r.line} {r.name}:</strong> <span style={{ color: 'var(--danger)' }}>{r.error}</span></div>)}
+          {failed.map(r => <div key={r.line} style={{ fontSize: '0.97rem', padding: '6px 0' }}><strong>Row {r.line} {r.name}:</strong> <span style={{ color: 'var(--danger)' }}>{r.error}</span></div>)}
         </Card>
       )}
     </div>

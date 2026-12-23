@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { leaveAPI } from '../../api';
 import { useSelector } from 'react-redux';
 import { Card, PageLoader, EmptyState, Tabs } from '../../components/common';
 import { MyLeaves } from '../shared/FamilyViews';
+import { fmtDate } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function LeavesPage() {
@@ -73,12 +75,11 @@ export default function LeavesPage() {
                 <tr>
                   <th>Applicant</th>
                   <th>Type</th>
-                  <th>From</th>
-                  <th>To</th>
+                  <th>Dates</th>
                   <th>Days</th>
                   <th>Reason</th>
                   <th>Status</th>
-                  <th>Approved / Rejected By</th>
+                  {tab !== 'pending' && <th>Approved / Rejected By</th>}
                   {tab === 'pending' && <th>Actions</th>}
                 </tr>
               </thead>
@@ -89,26 +90,25 @@ export default function LeavesPage() {
                     ? (lv.approvedByName || `ID: ${lv.approvedBy}`)
                     : '—';
                   const approvedTime = lv.approvedAt
-                    ? new Date(lv.approvedAt).toLocaleDateString('en-IN')
+                    ? fmtDate(lv.approvedAt)
                     : '';
                   return (
                     <tr key={lv._id}>
                       <td style={{ fontWeight: 500 }}>
                         {lv.applicantName || lv.applicantId || '—'}
                         <br />
-                        <span style={{ fontSize: '0.75rem', color: 'var(--gray-400)', textTransform: 'capitalize' }}>
+                        <span style={{ fontSize: '0.88rem', color: 'var(--gray-400)', textTransform: 'capitalize' }}>
                           {lv.applicantType}{lv.classId?.name ? ` · ${lv.classId.name}` : ''}
                         </span>
                       </td>
                       <td style={{ textTransform: 'capitalize' }}>{lv.leaveType}</td>
-                      <td>{new Date(lv.fromDate).toLocaleDateString('en-IN')}</td>
-                      <td>{new Date(lv.toDate).toLocaleDateString('en-IN')}</td>
+                      <td>{fmtDate(lv.fromDate)}{days > 1 && ` to ${fmtDate(lv.toDate)}`}</td>
                       <td>{days}</td>
                       <td style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={lv.reason}>
                         {lv.reason}
                       </td>
                       <td><span className={`badge badge-${STATUS_COLOR[lv.status] || 'gray'}`}>{lv.status}</span></td>
-                      <td style={{ fontSize: '0.82rem' }}>
+                      {tab !== 'pending' && <td>
                         {lv.status === 'pending' ? (
                           <span style={{ color: 'var(--gray-400)' }}>Awaiting</span>
                         ) : (
@@ -116,20 +116,20 @@ export default function LeavesPage() {
                             <strong>{approverInfo}</strong>
                             {approvedTime && <><br /><span style={{ color: 'var(--gray-400)' }}>{approvedTime}</span></>}
                             {lv.rejectionReason && (
-                              <><br /><span style={{ color: 'var(--danger)', fontSize: '0.75rem' }}>Reason: {lv.rejectionReason}</span></>
+                              <><br /><span style={{ color: 'var(--danger)', fontSize: '0.88rem' }}>Reason: {lv.rejectionReason}</span></>
                             )}
                           </span>
                         )}
-                      </td>
+                      </td>}
                       {tab === 'pending' && (
-                        <td style={{ display: 'flex', gap: 8, minWidth: 160 }}>
+                        <td><div className="row-actions">
                           <button className="btn btn-primary btn-sm" onClick={() => handleApprove(lv._id)}>
-                            ✅ Approve
+                            <Icon e="✅" size={16} /> Approve
                           </button>
                           <button className="btn btn-danger btn-sm" onClick={() => { setRejectModal(lv._id); setRejectReason(''); }}>
-                            ❌ Reject
+                            <Icon e="❌" size={16} /> Reject
                           </button>
-                        </td>
+                        </div></td>
                       )}
                     </tr>
                   );
@@ -142,10 +142,10 @@ export default function LeavesPage() {
       {/* Reject Modal */}
       {rejectModal && (
         <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000,
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1300,
           display: 'flex', alignItems: 'center', justifyContent: 'center'
         }}>
-          <div style={{ background: 'var(--bg-card)', borderRadius: 12, padding: 24, width: 400, maxWidth: '90vw' }}>
+          <div style={{ background: 'var(--surface)', borderRadius: 12, padding: 24, width: 400, maxWidth: '90vw' }}>
             <h3 style={{ marginBottom: 16 }}>Reject Leave</h3>
             <div className="form-group">
               <label className="form-label">Rejection Reason <span className="required">*</span></label>

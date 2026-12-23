@@ -20,7 +20,7 @@ export default function OfficeDashboard() {
       ))}</div>
       <Card title="Notices" action={<Link to="/admin/notices" className="btn btn-ghost btn-sm">View all</Link>}>
         {!data.notices.length ? <p style={{ color: 'var(--gray-500)', margin: 0 }}>No notices yet.</p> : data.notices.map(n => (
-          <div key={n._id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}><span translate="no">{n.title}</span><span style={{ color: 'var(--gray-500)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{fmtDate(n.publishDate)}</span></div>
+          <div key={n._id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}><span translate="no">{n.title}</span><span style={{ color: 'var(--gray-500)', fontSize: '0.92rem', whiteSpace: 'nowrap' }}>{fmtDate(n.publishDate)}</span></div>
         ))}
       </Card>
     </div>

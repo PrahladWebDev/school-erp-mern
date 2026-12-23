@@ -43,8 +43,8 @@ export default function StaffLoginsPage() {
       <Card><div className="table-wrapper"><table>
         <thead><tr><th>Name</th><th>Role</th><th>Can open</th><th>Last login</th><th>Status</th><th /></tr></thead>
         <tbody>{users.map(u => <tr key={u._id}>
-          <td><strong>{u.name}</strong><div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{u.email}</div></td>
-          <td>{ROLE_LABELS[u.role]}</td><td style={{ fontSize: '0.85rem' }}>{CAN[u.role]}</td><td>{fmtDateTime(u.lastLogin)}</td>
+          <td><strong>{u.name}</strong><div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{u.email}</div></td>
+          <td>{ROLE_LABELS[u.role]}</td><td style={{ fontSize: '0.95rem' }}>{CAN[u.role]}</td><td>{fmtDateTime(u.lastLogin)}</td>
           <td><span className={`badge badge-${u.isActive ? 'success' : 'gray'}`}>{u.isActive ? 'Active' : 'Blocked'}</span></td>
           <td><div className="row-actions">
             <button className="btn btn-ghost btn-sm" onClick={() => setForm({ ...u, mobile: u.mobile || '' })}>Edit</button>

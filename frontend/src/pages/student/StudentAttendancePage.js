@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { attendanceAPI } from '../../api';
 import { Card, PageLoader, ProgressBar } from '../../components/common';
@@ -56,19 +57,19 @@ export default function StudentAttendancePage() {
 
       <div className="grid-4 mb-5">
         <div className="stat-card">
-          <div className="stat-icon" style={{ background: '#f0fdf4', color: '#16a34a' }}>✅</div>
+          <div className="stat-icon" style={{ background: 'var(--success-bg)', color: 'var(--success)' }}><Icon e="✅" size={16} /></div>
           <div className="stat-info"><div className="stat-value">{summary?.present ?? 0}</div><div className="stat-label">Present</div></div>
         </div>
         <div className="stat-card">
-          <div className="stat-icon" style={{ background: '#fef2f2', color: '#dc2626' }}>❌</div>
+          <div className="stat-icon" style={{ background: 'var(--danger-bg)', color: 'var(--danger)' }}><Icon e="❌" size={16} /></div>
           <div className="stat-info"><div className="stat-value">{summary?.absent ?? 0}</div><div className="stat-label">Absent</div></div>
         </div>
         <div className="stat-card">
-          <div className="stat-icon" style={{ background: '#fffbeb', color: '#d97706' }}>⏰</div>
+          <div className="stat-icon" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}><Icon e="⏰" size={16} /></div>
           <div className="stat-info"><div className="stat-value">{summary?.late ?? 0}</div><div className="stat-label">Late</div></div>
         </div>
         <div className="stat-card">
-          <div className="stat-icon" style={{ background: '#f5f3ff', color: '#7c3aed' }}>📊</div>
+          <div className="stat-icon" style={{ background: 'var(--info-bg)', color: 'var(--info)' }}><Icon e="📊" size={16} /></div>
           <div className="stat-info"><div className="stat-value">{pct}%</div><div className="stat-label">Attendance %</div></div>
         </div>
       </div>
@@ -76,8 +77,8 @@ export default function StudentAttendancePage() {
       <Card title="Monthly Overview">
         <ProgressBar value={pct} />
         {pct < 75 && (
-          <p style={{ color: 'var(--danger)', fontSize: '0.875rem', marginTop: 12 }}>
-            ⚠️ Your attendance is below 75%. Please attend regularly.
+          <p style={{ color: 'var(--danger)', fontSize: '0.97rem', marginTop: 12 }}>
+            <Icon e="⚠️" size={16} /> Your attendance is below 75%. Please attend regularly.
           </p>
         )}
         <div style={{ display: 'flex', gap: 16, marginTop: 16, flexWrap: 'wrap' }}>
@@ -89,7 +90,7 @@ export default function StudentAttendancePage() {
           ].map(item => (
             <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <div style={{ width: 10, height: 10, borderRadius: '50%', background: item.color }} />
-              <span style={{ fontSize: '0.85rem', color: 'var(--gray-600)' }}>
+              <span style={{ fontSize: '0.95rem', color: 'var(--gray-600)' }}>
                 <strong>{item.count}</strong> {item.label}
               </span>
             </div>

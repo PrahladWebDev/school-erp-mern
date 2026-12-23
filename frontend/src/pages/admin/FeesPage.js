@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -121,7 +122,7 @@ export default function FeesPage() {
         <div className="row-actions">
           <button className="btn btn-outline" onClick={() => setStructForm({ name: '', classId: '', feeItems: [newItem()] })}>+ Fee Structure</button>
           <button className="btn btn-outline" onClick={() => openAssign()}>+ Assign Fee</button>
-          <button className="btn btn-primary" onClick={() => navigate('/admin/fees/collect')}>💰 Collect Fee</button>
+          <button className="btn btn-primary" onClick={() => navigate('/admin/fees/collect')}><Icon e="💰" size={16} /> Collect Fee</button>
         </div>
       </div>
       <div className="mb-4"><Tabs tabs={TABS} activeTab={tab} onTab={t => { setLoading(true); setTab(t); }} /></div>
@@ -145,7 +146,7 @@ export default function FeesPage() {
             <tbody>
               {pending.fees.map(f => (
                 <tr key={f._id}>
-                  <td><strong>{f.studentName}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{f.admissionNumber}</div></td>
+                  <td><strong>{f.studentName}</strong><div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{f.admissionNumber}</div></td>
                   <td>{f.className} {f.section}</td><td>{f.feeLabel || titleCase(f.feeType)}</td>
                   <td>{inr(f.totalAmount)}</td><td>{inr(f.paidAmount)}</td><td><strong style={{ color: 'var(--danger)' }}>{inr(f.dueAmount)}</strong></td>
                   <td>{fmtDate(f.dueDate)}</td><td><span className={`badge badge-${STATUS_COLOR[f.status]}`}>{f.status}</span></td>
@@ -163,8 +164,8 @@ export default function FeesPage() {
             <button className="btn btn-ghost btn-sm" disabled={!list.length} onClick={() => downloadCsv(`defaulters-${todayStr()}.csv`, [
               ['Student', 'Admission No', 'Class', 'Parent', 'Mobile', 'Fees', 'Oldest Due', 'Amount'],
               ...list.map(d => [d.studentName, d.admissionNumber, `${d.className || ''} ${d.section || ''}`.trim(), d.guardianName, d.guardianMobile, d.records, fmtDate(d.oldestDue), d.dueAmount])
-            ])}>⬇ CSV</button>
-            <button className="btn btn-primary btn-sm" disabled={!chosen.length || saving} onClick={remind}>🔔 Remind {chosen.length || ''} parents</button>
+            ])}><Icon e="⬇" size={16} /> CSV</button>
+            <button className="btn btn-primary btn-sm" disabled={!chosen.length || saving} onClick={remind}><Icon e="🔔" size={16} /> Remind {chosen.length || ''} parents</button>
           </div>}>
           <div className="table-wrapper"><table>
             <thead><tr>
@@ -174,9 +175,9 @@ export default function FeesPage() {
               {list.map(d => (
                 <tr key={d._id}>
                   <td><input type="checkbox" aria-label={`Select ${d.studentName}`} checked={chosen.includes(d._id)} onChange={e => setChosen(c => (e.target.checked ? [...c, d._id] : c.filter(x => x !== d._id)))} /></td>
-                  <td><strong>{d.studentName}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{d.admissionNumber}{d.studentStatus !== 'active' && ` · ${d.studentStatus}`}</div></td>
+                  <td><strong>{d.studentName}</strong><div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{d.admissionNumber}{d.studentStatus !== 'active' && ` · ${d.studentStatus}`}</div></td>
                   <td>{d.className} {d.section}</td>
-                  <td>{d.guardianName}{d.guardianMobile && <div><a href={`tel:${d.guardianMobile}`} style={{ fontSize: '0.8rem' }}>{d.guardianMobile}</a></div>}</td>
+                  <td>{d.guardianName}{d.guardianMobile && <div><a href={`tel:${d.guardianMobile}`} style={{ fontSize: '0.92rem' }}>{d.guardianMobile}</a></div>}</td>
                   <td>{d.records}</td><td>{fmtDate(d.oldestDue)}</td><td><strong style={{ color: 'var(--danger)' }}>{inr(d.dueAmount)}</strong></td>
                   <td><button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/fees/collect/${d._id}`)}>Collect</button></td>
                 </tr>
@@ -194,7 +195,7 @@ export default function FeesPage() {
           <button className="btn btn-ghost btn-sm" disabled={!dayBook.receipts.length} onClick={() => downloadCsv(`day-book-${range.from}-to-${range.to}.csv`, [
             ['Receipt', 'Date', 'Student', 'Admission No', 'Class', 'For', 'Mode', 'Reference', 'Amount', 'Status'],
             ...dayBook.receipts.map(r => [r.receiptNumber, fmtDateTime(r.paymentDate), r.studentName, r.admissionNumber, `${r.className || ''} ${r.section || ''}`.trim(), r.labels.join('; '), titleCase(r.paymentMode), r.transactionId, r.amount, r.isCancelled ? 'Cancelled' : 'Valid'])
-          ])}>⬇ CSV</button>}>
+          ])}><Icon e="⬇" size={16} /> CSV</button>}>
           <div className="row-actions mb-4">{Object.entries(dayBook.byMode).map(([m, a]) => <span key={m} className="badge badge-primary">{titleCase(m)}: {inr(a)}</span>)}</div>
           <div className="table-wrapper"><table>
             <thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>For</th><th>Mode</th><th>Amount</th><th /></tr></thead>
@@ -202,9 +203,9 @@ export default function FeesPage() {
               {dayBook.receipts.map(r => (
                 <tr key={r.receiptNumber} style={r.isCancelled ? { opacity: 0.6, textDecoration: 'line-through' } : undefined}>
                   <td><strong>{r.receiptNumber}</strong></td><td>{fmtDateTime(r.paymentDate)}</td>
-                  <td>{r.studentName}<div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{r.className} {r.section}</div></td>
-                  <td style={{ fontSize: '0.8rem' }}>{r.labels.join(', ')}</td><td>{titleCase(r.paymentMode)}</td><td><strong>{inr(r.amount)}</strong></td>
-                  <td><button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(feesAPI.getReceipt(r.receiptNumber), `${r.receiptNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 PDF</button></td>
+                  <td>{r.studentName}<div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{r.className} {r.section}</div></td>
+                  <td style={{ fontSize: '0.92rem' }}>{r.labels.join(', ')}</td><td>{titleCase(r.paymentMode)}</td><td><strong>{inr(r.amount)}</strong></td>
+                  <td><button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(feesAPI.getReceipt(r.receiptNumber), `${r.receiptNumber}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> PDF</button></td>
                 </tr>
               ))}
               {!dayBook.receipts.length && <Empty cols={7}>No fees collected in these dates.</Empty>}
@@ -219,7 +220,7 @@ export default function FeesPage() {
               {structures.map(s => (
                 <tr key={s._id}>
                   <td><strong>{s.name}</strong></td><td>{s.classId?.name || 'All classes'}</td>
-                  <td>{s.feeItems?.map(i => <div key={i._id} style={{ fontSize: '0.8rem', color: 'var(--gray-500)' }}>{i.label}: {inr(i.amount)} {titleCase(i.frequency).toLowerCase()}</div>)}</td>
+                  <td>{s.feeItems?.map(i => <div key={i._id} style={{ fontSize: '0.92rem', color: 'var(--gray-500)' }}>{i.label}: {inr(i.amount)} {titleCase(i.frequency).toLowerCase()}</div>)}</td>
                   <td><strong>{inr(structTotal(s.feeItems || []))}</strong></td>
                   <td><span className={`badge badge-${s.isActive ? 'success' : 'gray'}`}>{s.isActive ? 'Active' : 'Inactive'}</span></td>
                   <td><div className="row-actions">

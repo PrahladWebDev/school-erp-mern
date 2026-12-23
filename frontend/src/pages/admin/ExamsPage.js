@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
@@ -73,7 +74,7 @@ export default function ExamsPage() {
               <h3 style={{ fontSize: '1rem' }}>{e.name}</h3>
               <span className={`badge badge-${STATUS_COLOR[e.status] || 'gray'}`}>{e.status}</span>
             </div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--gray-500)', marginBottom: 12, lineHeight: 1.8 }}>
+            <div style={{ fontSize: '0.92rem', color: 'var(--gray-500)', marginBottom: 12, lineHeight: 1.8 }}>
               <div>{e.className} · {titleCase(e.examType)}</div>
               <div>{fmtDate(e.startDate)}{e.endDate ? ` to ${fmtDate(e.endDate)}` : ''}</div>
               <div>{e.subjects?.length || 0} subjects · marks saved for {e.resultsEntered} students</div>
@@ -115,7 +116,7 @@ export default function ExamsPage() {
                 <td><input className="form-input" style={{ width: 76 }} type="number" aria-label="Pass marks" disabled={form.locked} value={s.passMarks} onChange={e => setSubject(i, 'passMarks', e.target.value)} /></td>
                 <td><input className="form-input" type="date" aria-label="Exam date" value={s.examDate} onChange={e => setSubject(i, 'examDate', e.target.value)} /></td>
                 <td><input className="form-input" type="time" aria-label="Start time" value={s.startTime} onChange={e => setSubject(i, 'startTime', e.target.value)} /></td>
-                <td>{!form.locked && form.subjects.length > 1 && <button type="button" className="btn btn-ghost btn-sm" aria-label="Remove subject" onClick={() => setForm(f => ({ ...f, subjects: f.subjects.filter((_, j) => j !== i) }))}>✕</button>}</td>
+                <td>{!form.locked && form.subjects.length > 1 && <button type="button" className="btn btn-ghost btn-sm" aria-label="Remove subject" onClick={() => setForm(f => ({ ...f, subjects: f.subjects.filter((_, j) => j !== i) }))}><Icon e="✕" size={16} /></button>}</td>
               </tr>
             ))}</tbody>
           </table></div>

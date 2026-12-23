@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { examAPI } from '../../api';
@@ -62,7 +63,7 @@ export default function ResultsPage() {
       <div className="page-header">
         <div className="page-header-left"><h1>Exam Results</h1><p>Session {year}</p></div>
         {exam && results.length > 0 && <div className="row-actions">
-          <button className="btn btn-outline" onClick={exportCsv}>⬇ CSV</button>
+          <button className="btn btn-outline" onClick={exportCsv}><Icon e="⬇" size={16} /> CSV</button>
           {isAdmin && <button className={`btn ${exam.isResultPublished ? 'btn-ghost' : 'btn-primary'}`} onClick={publish}>{exam.isResultPublished ? 'Unpublish' : 'Publish Results'}</button>}
         </div>}
       </div>
@@ -74,10 +75,10 @@ export default function ResultsPage() {
       {busy ? <PageLoader /> : !examId ? <EmptyState icon="🏆" title="Select an exam" /> : !results.length
         ? <EmptyState icon="📝" title="No marks entered yet" description="Open Exams and enter marks first." /> : <>
           {analysis && <div className="grid-4 mt-4 mb-4">
-            <StatCard icon="✅" label={`Passed of ${analysis.total}`} value={analysis.passed} color="#16a34a" bg="#f0fdf4" />
+            <StatCard icon="✅" label={`Passed of ${analysis.total}`} value={analysis.passed} color="var(--success)" bg="var(--success-bg)" />
             <StatCard icon="📊" label="Class average" value={`${analysis.avgPercentage}%`} />
-            <StatCard icon="🏆" label="Highest" value={`${analysis.highest}%`} color="#d97706" bg="#fffbeb" />
-            <StatCard icon="⏳" label="Marks pending" value={analysis.pending} color="#dc2626" bg="#fef2f2" />
+            <StatCard icon="🏆" label="Highest" value={`${analysis.highest}%`} color="var(--warning)" bg="var(--warning-bg)" />
+            <StatCard icon="⏳" label="Marks pending" value={analysis.pending} color="var(--danger)" bg="var(--danger-bg)" />
           </div>}
           <Card title={`${rows.length} students`}>
             <div className="table-wrapper"><table>
@@ -85,12 +86,12 @@ export default function ResultsPage() {
               <tbody>{rows.map(r => (
                 <tr key={r._id}>
                   <td>{r.rank || '—'}</td>
-                  <td><strong>{r.studentName}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>Roll {r.rollNumber || '—'}{r.section && ` · ${r.section}`}</div></td>
+                  <td><strong>{r.studentName}</strong><div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>Roll {r.rollNumber || '—'}{r.section && ` · ${r.section}`}</div></td>
                   <td>{r.totalMarks}/{r.totalMaxMarks}</td>
                   <td style={{ minWidth: 120 }}><ProgressBar value={r.obtainedPercentage || 0} /></td>
                   <td><strong>{r.grade || '—'}</strong></td>
                   <td><span className={`badge badge-${BADGE[r.result]}`}>{r.result}</span></td>
-                  <td>{r.result !== 'pending' && <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(examAPI.getReportCard(examId, r.studentId), `report-card-${r.admissionNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 Report Card</button>}</td>
+                  <td>{r.result !== 'pending' && <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(examAPI.getReportCard(examId, r.studentId), `report-card-${r.admissionNumber}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> Report Card</button>}</td>
                 </tr>
               ))}</tbody>
             </table></div>

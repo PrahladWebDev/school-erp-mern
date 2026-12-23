@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { superAdminAPI } from '../../api';
 import { PageLoader } from '../../components/common';
 import toast from 'react-hot-toast';
@@ -156,7 +157,7 @@ export default function ExploreMapPage() {
     <div>
       <div className="page-header">
         <div className="page-header-left">
-          <h1>🗺️ Explore Schools Map</h1>
+          <h1><Icon e="🗺️" size={16} /> Explore Schools Map</h1>
           <p>{schoolsWithLocation.length} schools on map{schoolsWithoutLocation > 0 ? ` • ${schoolsWithoutLocation} missing coordinates` : ''}</p>
         </div>
       </div>
@@ -174,7 +175,7 @@ export default function ExploreMapPage() {
 
         {/* Schools list panel */}
         <div className="card" style={{ overflow: 'auto', padding: 0, minHeight: 240 }}>
-          <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--gray-100)', fontWeight: 600, fontSize: '0.9rem' }}>
+          <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--gray-100)', fontWeight: 600, fontSize: '1rem' }}>
             Schools ({schools.length})
           </div>
           <div style={{ overflow: 'auto' }}>
@@ -201,18 +202,18 @@ export default function ExploreMapPage() {
                 >
                   {school.logo?.url
                     ? <img src={school.logo.url} alt="" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--gray-200)', flexShrink: 0 }} />
-                    : <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#1e3a5f', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.8rem', flexShrink: 0 }}>{school.name?.charAt(0)}</div>
+                    : <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#1e3a5f', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.92rem', flexShrink: 0 }}>{school.name?.charAt(0)}</div>
                   }
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{school.name}</div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--gray-500)' }}>{school.address?.district || school.schoolCode} {!hasLoc && '• No coordinates'}</div>
+                    <div style={{ fontWeight: 600, fontSize: '0.92rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{school.name}</div>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--gray-500)' }}>{school.address?.district || school.schoolCode} {!hasLoc && '• No coordinates'}</div>
                   </div>
-                  {hasLoc && <span style={{ marginLeft: 'auto', fontSize: '0.75rem' }}>📍</span>}
+                  {hasLoc && <span style={{ marginLeft: 'auto', fontSize: '0.88rem' }}><Icon e="📍" size={16} /></span>}
                 </div>
               );
             })}
             {schools.length === 0 && !loading && (
-              <div style={{ padding: 24, textAlign: 'center', color: 'var(--gray-500)', fontSize: '0.85rem' }}>
+              <div style={{ padding: 24, textAlign: 'center', color: 'var(--gray-500)', fontSize: '0.95rem' }}>
                 No schools found
               </div>
             )}

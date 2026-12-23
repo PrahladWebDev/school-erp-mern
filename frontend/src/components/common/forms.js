@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon } from './Icon';
 import toast from 'react-hot-toast';
 import { studentAPI, parentAPI } from '../../api';
 import { Modal } from './index';
@@ -20,7 +21,7 @@ export function Field({ label, value, onChange, type = 'text', options, required
           ? <textarea className="form-input" rows={3} {...common} />
           : <input className="form-input" type={type} {...common} />}
       </label>
-      {hint && <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: 4 }}>{hint}</div>}
+      {hint && <div style={{ fontSize: '0.88rem', color: 'var(--gray-400)', marginTop: 4 }}>{hint}</div>}
     </div>
   );
 }
@@ -51,8 +52,8 @@ export function StudentPicker({ value, onChange, label = 'Student' }) {
       {value ? (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid var(--gray-200)', borderRadius: 8, padding: '8px 12px', background: 'var(--gray-50)' }}>
           <div>
-            <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{nameOf(value)}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{line(value)}</div>
+            <div style={{ fontWeight: 600, fontSize: '1rem' }}>{nameOf(value)}</div>
+            <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{line(value)}</div>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => { onChange(null); setQuery(''); }}>Change</button>
         </div>
@@ -62,8 +63,8 @@ export function StudentPicker({ value, onChange, label = 'Student' }) {
             placeholder="Type a name, admission no. or parent mobile" autoComplete="off" />
           {query.trim() && (
             <div style={{ border: '1px solid var(--gray-200)', borderRadius: 8, marginTop: 4, maxHeight: 220, overflowY: 'auto' }}>
-              {busy && !list.length ? <div style={{ padding: 12, fontSize: '0.85rem', color: 'var(--gray-500)' }}>Searching...</div>
-                : !list.length ? <div style={{ padding: 12, fontSize: '0.85rem', color: 'var(--gray-500)' }}>No active student found</div>
+              {busy && !list.length ? <div style={{ padding: 12, fontSize: '0.95rem', color: 'var(--gray-500)' }}>Searching...</div>
+                : !list.length ? <div style={{ padding: 12, fontSize: '0.95rem', color: 'var(--gray-500)' }}>No active student found</div>
                   : list.map(s => (
                     <button type="button" key={s._id} className="picker-row" onClick={() => onChange(s)}>
                       <strong>{nameOf(s)}</strong>
@@ -85,13 +86,13 @@ export function CredentialsModal({ creds, warnings = [], onClose, title = '🔑 
   return (
     <Modal isOpen onClose={onClose} title={title} footer={<>
       {creds.length > 0 && (
-        <button className="btn btn-ghost" onClick={() => { navigator.clipboard?.writeText(text); toast.success('Copied'); }}>📋 Copy all</button>
+        <button className="btn btn-ghost" onClick={() => { navigator.clipboard?.writeText(text); toast.success('Copied'); }}><Icon e="📋" size={16} /> Copy all</button>
       )}
       <button className="btn btn-primary" onClick={onClose}>Done</button>
     </>}>
       {warnings.map(w => <div key={w} className="note note-warning">{w}</div>)}
       {creds.map(c => (
-        <div key={c.email} style={{ background: 'var(--gray-50)', border: '1px solid var(--gray-200)', borderRadius: 8, padding: 14, marginBottom: 10, fontSize: '0.875rem' }}>
+        <div key={c.email} style={{ background: 'var(--gray-50)', border: '1px solid var(--gray-200)', borderRadius: 8, padding: 14, marginBottom: 10, fontSize: '0.97rem' }}>
           <div style={{ fontWeight: 600, marginBottom: 6 }}>{c.name} {c.role && <span className="badge badge-primary" style={{ textTransform: 'capitalize' }}>{c.role}</span>}</div>
           <div>Login: <code>{c.email}</code></div>
           <div>Password: <code>{c.password}</code></div>
@@ -131,7 +132,7 @@ export function ChildPicker({ children: kids, child, setChildId }) {
           {kids.map(c => <option key={c._id} value={c._id}>{nameOf(c)}</option>)}
         </select>
       ) : <strong>{nameOf(child)}</strong>}
-      <span style={{ fontSize: '0.85rem', color: 'var(--gray-500)' }}>
+      <span style={{ fontSize: '0.95rem', color: 'var(--gray-500)' }}>
         {child.class?.name}{child.section ? ` ${child.section}` : ''} · {child.admissionNumber}
       </span>
     </div>

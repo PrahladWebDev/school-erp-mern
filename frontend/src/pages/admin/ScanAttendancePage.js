@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { withIcon } from '../../components/common/Icon';
 import toast from 'react-hot-toast';
 import { attendanceAPI } from '../../api';
 import { Card } from '../../components/common';
@@ -86,22 +87,22 @@ export default function ScanAttendancePage() {
       <div className="grid-2">
         <Card title="Scan">
           {camera && <video ref={video} className="scan-video mb-4" muted playsInline aria-label="Camera" />}
-          <button className={`btn ${camera ? 'btn-ghost' : 'btn-primary'} mb-4`} onClick={() => setCamera(c => !c)}>{camera ? 'Stop Camera' : '📷 Start Camera'}</button>
+          <button className={`btn ${camera ? 'btn-ghost' : 'btn-primary'} mb-4`} onClick={() => setCamera(c => !c)}>{withIcon(camera ? 'Stop Camera' : '📷 Start Camera')}</button>
           <form onSubmit={onSubmit} style={{ display: 'flex', gap: 8 }}>
             <input ref={input} autoFocus className="form-input" value={code} onChange={e => setCode(e.target.value)} aria-label="Admission or employee number" placeholder="Admission or employee number" autoComplete="off" />
             <button className="btn btn-primary">Mark</button>
           </form>
-          <p style={{ fontSize: '0.8rem', color: 'var(--gray-500)', marginTop: 10 }}>A USB barcode scanner also works: click in the box and scan.</p>
+          <p style={{ fontSize: '0.92rem', color: 'var(--gray-500)', marginTop: 10 }}>A USB barcode scanner also works: click in the box and scan.</p>
         </Card>
         <Card title={`Scanned now (${done})`}>
           <div aria-live="polite" style={{ maxHeight: 460, overflowY: 'auto' }}>
             {!log.length && <p style={{ color: 'var(--gray-500)', textAlign: 'center', padding: 24 }}>Nothing scanned yet.</p>}
             {log.map(l => (
               <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--gray-100)' }}>
-                <div><strong>{l.name || l.code}</strong><div style={{ fontSize: '0.78rem', color: l.error ? 'var(--danger)' : 'var(--gray-500)' }}>{l.error || `${l.code}${l.className ? ` · ${l.className}` : ''}`}</div></div>
+                <div><strong>{l.name || l.code}</strong><div style={{ fontSize: '0.9rem', color: l.error ? 'var(--danger)' : 'var(--gray-500)' }}>{l.error || `${l.code}${l.className ? ` · ${l.className}` : ''}`}</div></div>
                 <div style={{ textAlign: 'right' }}>{l.error ? <span className="badge badge-danger">Not marked</span>
                   : <span className={`badge badge-${COLOR[l.status]}`}>{l.checkOut ? 'Checked out' : titleCase(l.status)}</span>}
-                  <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{l.at}{l.already && <> · <span>Already marked</span></>}</div></div>
+                  <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{l.at}{l.already && <> · <span>Already marked</span></>}</div></div>
               </div>
             ))}
           </div>

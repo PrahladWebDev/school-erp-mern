@@ -24,7 +24,7 @@ export default function TeacherExamPage() {
         <thead><tr><th>Exam</th><th>Class</th><th>Dates</th><th>Status</th><th /></tr></thead>
         <tbody>{exams.map(e => (
           <tr key={e._id}>
-            <td><strong>{e.name}</strong><div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{titleCase(e.examType)}</div></td>
+            <td><strong>{e.name}</strong><div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{titleCase(e.examType)}</div></td>
             <td>{e.className}</td><td>{fmtDate(e.startDate)}{e.endDate && ` to ${fmtDate(e.endDate)}`}</td>
             <td><span className={`badge badge-${COLOR[e.status]}`}>{e.isResultPublished ? 'published' : e.status}</span></td>
             <td>{e.status !== 'cancelled' && <button className="btn btn-primary btn-sm" onClick={() => navigate(`/teacher/exams/${e._id}/marks`)}>{e.isResultPublished ? 'View Marks' : 'Enter Marks'}</button>}</td>

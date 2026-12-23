@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { attendanceAPI, classAPI, studentAPI } from '../../api';
 import { PageLoader, Card } from '../../components/common';
@@ -121,12 +122,12 @@ export default function AttendancePage() {
       <div className="page-header">
         <div className="page-header-left">
           <h1>Mark Attendance</h1>
-          <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem' }}>Daily student attendance management</p>
+          <p style={{ color: 'var(--gray-400)', fontSize: '0.97rem' }}>Daily student attendance management</p>
         </div>
       </div>
 
       <Card className="mb-5">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16 }}>
           <div className="form-group">
             <label className="form-label">Class *</label>
             <select className="form-select" value={form.classId}
@@ -157,7 +158,7 @@ export default function AttendancePage() {
       {holiday ? <div className="note note-info">This day is a holiday: {holiday}. Attendance is not needed.</div> : loading ? <PageLoader /> : students.length === 0 ? (
         <Card>
           <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray-400)' }}>
-            <div style={{ fontSize: '3rem', marginBottom: 12 }}>👨‍🎓</div>
+            <div style={{ fontSize: '3rem', marginBottom: 12 }}><Icon e="👨‍🎓" size={16} /></div>
             <p>Select a class to load students and mark attendance</p>
           </div>
         </Card>
@@ -166,8 +167,8 @@ export default function AttendancePage() {
           title={`${students.length} Students — ${new Date(form.date).toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long' })}`}
           action={
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button className="btn btn-ghost btn-sm" onClick={() => markAll('present')}>✓ All Present</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => markAll('absent')}>✗ All Absent</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => markAll('present')}><Icon e="✓" size={16} /> All Present</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => markAll('absent')}><Icon e="✗" size={16} /> All Absent</button>
               <button className={`btn btn-sm ${alreadyMarked ? 'btn-outline' : 'btn-primary'}`}
                 onClick={handleSubmit} disabled={saving}>
                 {saving ? 'Saving...' : alreadyMarked ? 'Update Attendance' : 'Save Attendance'}
@@ -178,15 +179,15 @@ export default function AttendancePage() {
           {/* Who marked banner */}
           {alreadyMarked && markedInfo && (
             <div style={{
-              background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8,
-              padding: '10px 14px', marginBottom: 16, fontSize: '0.875rem', color: '#92400e',
+              background: 'var(--warning-bg)', border: '1px solid #fde68a', borderRadius: 8,
+              padding: '10px 14px', marginBottom: 16, fontSize: '0.97rem', color: '#92400e',
               display: 'flex', alignItems: 'center', gap: 8
             }}>
-              <span>⚠️ Already marked</span>
+              <span><Icon e="⚠️" size={16} /> Already marked</span>
               {markedInfo.markedByRole && (
                 <span style={{
                   background: markedInfo.markedByRole === 'teacher' ? '#16a34a' : '#1e3a5f',
-                  color: '#fff', borderRadius: 99, padding: '1px 8px', fontSize: '0.72rem', fontWeight: 600
+                  color: '#fff', borderRadius: 99, padding: '1px 8px', fontSize: '0.85rem', fontWeight: 600
                 }}>
                   {ROLE_LABEL[markedInfo.markedByRole] || markedInfo.markedByRole}
                 </span>
@@ -195,7 +196,7 @@ export default function AttendancePage() {
                 <span style={{ color: '#92400e' }}>{markedInfo.markedByName}</span>
               )}
               {markedInfo.markedAt && (
-                <span style={{ color: '#b45309', fontSize: '0.78rem' }}>
+                <span style={{ color: '#b45309', fontSize: '0.9rem' }}>
                   · {new Date(markedInfo.markedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               )}
@@ -204,11 +205,11 @@ export default function AttendancePage() {
           )}
 
           {/* Summary */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 12, marginBottom: 20 }}>
             {STATUS_OPTS.map(s => (
               <div key={s.value} style={{ textAlign: 'center', padding: '10px 8px', background: s.bg, borderRadius: 8 }}>
                 <div style={{ fontSize: '1.4rem', fontWeight: 700, color: s.color }}>{counts[s.value]}</div>
-                <div style={{ fontSize: '0.72rem', color: s.color, fontWeight: 600, textTransform: 'uppercase' }}>{s.value}</div>
+                <div style={{ fontSize: '0.85rem', color: s.color, fontWeight: 600, }}>{s.value}</div>
               </div>
             ))}
           </div>
@@ -226,10 +227,10 @@ export default function AttendancePage() {
                   border: `1px solid ${opt?.color || 'var(--gray-200)'}33`,
                   transition: 'background 0.15s',
                 }}>
-                  <span style={{ color: 'var(--gray-400)', fontSize: '0.8rem', width: 24, textAlign: 'center', flexShrink: 0 }}>{idx + 1}</span>
+                  <span style={{ color: 'var(--gray-400)', fontSize: '0.92rem', width: 24, textAlign: 'center', flexShrink: 0 }}>{idx + 1}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, fontSize: '0.9rem' }}>{s.firstName} {s.lastName || ''}</div>
-                    <div style={{ fontSize: '0.73rem', color: 'var(--gray-400)' }}>
+                    <div style={{ fontWeight: 500, fontSize: '1rem' }}>{s.firstName} {s.lastName || ''}</div>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--gray-400)' }}>
                       Roll: {s.rollNumber || '—'} &nbsp;|&nbsp; {s.admissionNumber}
                       {s.section && <span> &nbsp;|&nbsp; Sec {s.section}</span>}
                     </div>
@@ -244,7 +245,7 @@ export default function AttendancePage() {
                           borderColor: cur === opt.value ? opt.color : 'transparent',
                           background: cur === opt.value ? opt.bg : 'var(--gray-100)',
                           color: cur === opt.value ? opt.color : 'var(--gray-400)',
-                          fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer',
+                          fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer',
                           transition: 'all 0.15s',
                         }}
                       >{opt.label}</button>
@@ -261,7 +262,7 @@ export default function AttendancePage() {
               Clear
             </button>
             <button className="btn btn-primary" onClick={handleSubmit} disabled={saving}>
-              {saving ? 'Saving...' : alreadyMarked ? '✓ Update Attendance' : '✓ Save Attendance'}
+              {withIcon(saving ? 'Saving...' : alreadyMarked ? '✓ Update Attendance' : '✓ Save Attendance')}
             </button>
           </div>
         </Card>

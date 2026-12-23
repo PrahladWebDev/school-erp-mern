@@ -33,9 +33,9 @@ export default function ActivityLogPage() {
           <tbody>{data.logs.map(l => (
             <tr key={l._id}>
               <td>{fmtDateTime(l.timestamp)}</td>
-              <td><strong>{l.userName || 'Unknown'}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{titleCase(l.userRole)}</div></td>
+              <td><strong>{l.userName || 'Unknown'}</strong><div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{titleCase(l.userRole)}</div></td>
               <td>{VERB[l.action] || titleCase(l.action)} · {titleCase(l.module)}</td>
-              <td style={{ fontSize: '0.75rem', color: 'var(--gray-500)', wordBreak: 'break-all' }}>{l.endpoint?.split('?')[0].replace('/api/', '')}</td>
+              <td style={{ fontSize: '0.88rem', color: 'var(--gray-500)', wordBreak: 'break-all' }}>{l.endpoint?.split('?')[0].replace('/api/', '')}</td>
               <td>{l.success ? <span className="badge badge-success">Done</span> : <span className="badge badge-danger" title={l.errorMessage}>Failed</span>}</td>
             </tr>
           ))}</tbody>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { noticeAPI } from '../../api';
 import { Card, PageLoader, EmptyState, Modal, ConfirmDialog } from '../../components/common';
-import { todayStr } from '../../utils/helpers';
+import { todayStr, fmtDate } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function NoticeBoardPage() {
@@ -64,13 +64,13 @@ export default function NoticeBoardPage() {
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                     <span className="badge badge-primary">{CATEGORY_LABELS[n.category] || n.category}</span>
-                    <span className="badge badge-gray">{AUDIENCE_LABELS[n.targetAudience] || n.targetAudience}</span>
+                    {[].concat(n.targetAudience || []).map(a => <span key={a} className="badge badge-gray">{AUDIENCE_LABELS[a] || a}</span>)}
                     {!n.isActive && <span className="badge badge-danger">Inactive</span>}
                   </div>
                   <h3 translate="no" style={{ margin: '0 0 6px', fontSize: '1rem', fontWeight: 600 }}>{n.title}</h3>
-                  <p translate="no" style={{ color: 'var(--gray-500)', fontSize: '0.875rem', margin: '0 0 8px' }}>{n.content}</p>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)' }}>
-                    Posted: {new Date(n.publishDate).toLocaleDateString('en-IN')} {n.expiryDate ? `• Expires: ${new Date(n.expiryDate).toLocaleDateString('en-IN')}` : ''}
+                  <p translate="no" style={{ color: 'var(--gray-500)', fontSize: '0.97rem', margin: '0 0 8px' }}>{n.content}</p>
+                  <div style={{ fontSize: '0.88rem', color: 'var(--gray-400)' }}>
+                    Posted: {fmtDate(n.publishDate)} {n.expiryDate ? `• Expires: ${fmtDate(n.expiryDate)}` : ''}
                   </div>
                 </div>
                 <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)', marginLeft: 12 }} onClick={() => setDeleteId(n._id)}>Delete</button>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { studentAPI, authAPI } from '../../api';
 import { Card, PageLoader } from '../../components/common';
+import { fmtDate } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function ProfilePage() {
@@ -35,8 +36,8 @@ export default function ProfilePage() {
 
   const Row = ({ label, value }) => (
     <div style={{ display: 'flex', padding: '10px 0', borderBottom: '1px solid var(--gray-100)' }}>
-      <span style={{ width: 160, color: 'var(--gray-500)', fontSize: '0.875rem', flexShrink: 0 }}>{label}</span>
-      <span style={{ fontWeight: 500, fontSize: '0.875rem' }}>{value || '—'}</span>
+      <span style={{ width: 160, color: 'var(--gray-500)', fontSize: '0.97rem', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontWeight: 500, fontSize: '0.97rem' }}>{value || '—'}</span>
     </div>
   );
 
@@ -54,7 +55,7 @@ export default function ProfilePage() {
             <Row label="Class" value={`${profile.class?.name || ''} ${profile.section ? '- ' + profile.section : ''}`} />
             <Row label="Academic Year" value={profile.academicYear} />
             <Row label="Gender" value={profile.gender} />
-            <Row label="Date of Birth" value={profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString('en-IN') : '—'} />
+            <Row label="Date of Birth" value={profile.dateOfBirth ? fmtDate(profile.dateOfBirth) : '—'} />
             <Row label="Blood Group" value={profile.bloodGroup} />
             <Row label="Category" value={profile.category} />
             <Row label="Mobile" value={profile.mobile} />

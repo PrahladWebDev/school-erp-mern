@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchStudents } from '../../store/slices/studentSlice';
@@ -80,9 +81,9 @@ export default function StudentsPage() {
           <p>{pagination?.total || 0} students match these filters</p>
         </div>
         <div className="page-header-actions">
-          <button className="btn btn-outline" onClick={openStats}>📊 Stats</button>
-          <button className="btn btn-outline" onClick={exportCsv} disabled={exporting}>{exporting ? 'Exporting...' : '⬇ Export'}</button>
-          <button className="btn btn-outline" onClick={() => navigate('/admin/students/import')}>⬆ Import CSV</button>
+          <button className="btn btn-outline" onClick={openStats}><Icon e="📊" size={16} /> Stats</button>
+          <button className="btn btn-outline" onClick={exportCsv} disabled={exporting}>{withIcon(exporting ? 'Exporting...' : '⬇ Export')}</button>
+          <button className="btn btn-outline" onClick={() => navigate('/admin/students/import')}><Icon e="⬆" size={16} /> Import CSV</button>
           <button className="btn btn-primary" onClick={() => navigate('/admin/students/add')}>+ Admit Student</button>
         </div>
       </div>
@@ -140,11 +141,11 @@ export default function StudentsPage() {
                             <Avatar src={s.photo?.url} name={`${s.firstName} ${s.lastName||''}`} size="sm" />
                             <div>
                               <div style={{ fontWeight:500 }}>{s.firstName} {s.lastName}</div>
-                              <div style={{ fontSize:'0.75rem', color:'var(--gray-400)' }}>Roll: {s.rollNumber || '—'}</div>
+                              <div style={{ fontSize: '0.88rem', color:'var(--gray-400)' }}>Roll: {s.rollNumber || '—'}</div>
                             </div>
                           </div>
                         </td>
-                        <td style={{ fontFamily:'monospace', fontSize:'0.875rem' }}>{s.admissionNumber}</td>
+                        <td style={{ fontSize: '0.97rem' }}>{s.admissionNumber}</td>
                         <td>{s.class?.name}{s.section ? ` / ${s.section}` : ''}</td>
                         <td style={{ textTransform:'capitalize' }}>{s.gender}</td>
                         <td>{s.guardians?.[0]?.mobile || '—'}</td>
@@ -177,24 +178,24 @@ export default function StudentsPage() {
       <Modal isOpen={statsModal} onClose={() => setStatsModal(false)} title="📊 Student Statistics">
         {statsLoading ? <PageLoader /> : stats ? (
           <div>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:12, marginBottom:20 }}>
+            <div style={{ display:'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap:12, marginBottom:20 }}>
               <div style={{ background:'var(--primary-50,#eff6ff)', borderRadius:10, padding:'14px 16px', textAlign:'center' }}>
                 <div style={{ fontSize:'1.8rem', fontWeight:700, color:'var(--primary)' }}>{stats.total}</div>
-                <div style={{ fontSize:'0.75rem', color:'var(--gray-500)' }}>Total Students</div>
+                <div style={{ fontSize: '0.88rem', color:'var(--gray-500)' }}>Total Students</div>
               </div>
-              <div style={{ background:'#f0fdf4', borderRadius:10, padding:'14px 16px', textAlign:'center' }}>
+              <div style={{ background:'var(--success-bg)', borderRadius:10, padding:'14px 16px', textAlign:'center' }}>
                 <div style={{ fontSize:'1.8rem', fontWeight:700, color:'var(--success)' }}>{stats.active}</div>
-                <div style={{ fontSize:'0.75rem', color:'var(--gray-500)' }}>Active</div>
+                <div style={{ fontSize: '0.88rem', color:'var(--gray-500)' }}>Active</div>
               </div>
-              <div style={{ background:'#fef2f2', borderRadius:10, padding:'14px 16px', textAlign:'center' }}>
+              <div style={{ background:'var(--danger-bg)', borderRadius:10, padding:'14px 16px', textAlign:'center' }}>
                 <div style={{ fontSize:'1.8rem', fontWeight:700, color:'var(--danger)' }}>{stats.inactive}</div>
-                <div style={{ fontSize:'0.75rem', color:'var(--gray-500)' }}>Inactive</div>
+                <div style={{ fontSize: '0.88rem', color:'var(--gray-500)' }}>Inactive</div>
               </div>
             </div>
 
             {stats.genderDist?.length > 0 && (
               <div style={{ marginBottom:20 }}>
-                <div style={{ fontWeight:600, fontSize:'0.875rem', marginBottom:8 }}>Gender Distribution</div>
+                <div style={{ fontWeight:600, fontSize: '0.97rem', marginBottom:8 }}>Gender Distribution</div>
                 <div style={{ display:'flex', gap:12 }}>
                   {stats.genderDist.map(g => (
                     <div key={g._id} style={{ flex:1, background:'var(--gray-50,#f9fafb)', borderRadius:8, padding:'10px 14px', textAlign:'center' }}>
@@ -208,7 +209,7 @@ export default function StudentsPage() {
 
             {stats.classDist?.length > 0 && (
               <div>
-                <div style={{ fontWeight:600, fontSize:'0.875rem', marginBottom:8 }}>Students per Class</div>
+                <div style={{ fontWeight:600, fontSize: '0.97rem', marginBottom:8 }}>Students per Class</div>
                 <div className="table-wrapper">
                   <table>
                     <thead><tr><th>Class</th><th>Count</th></tr></thead>

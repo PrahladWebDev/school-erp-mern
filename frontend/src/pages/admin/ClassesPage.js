@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
@@ -80,7 +81,7 @@ export default function ClassesPage() {
           <div key={c._id} className="card" style={{ borderTop: '4px solid var(--primary)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: '1.15rem' }}>{c.name}</h3>
-              <div style={{ textAlign: 'right' }}><strong style={{ fontSize: '1.3rem' }}>{c.studentCount}</strong><div style={{ fontSize: '0.7rem', color: 'var(--gray-500)' }}>students</div></div>
+              <div style={{ textAlign: 'right' }}><strong style={{ fontSize: '1.3rem' }}>{c.studentCount}</strong><div style={{ fontSize: '0.85rem', color: 'var(--gray-500)' }}>students</div></div>
             </div>
             <div style={{ fontSize: '0.83rem', color: 'var(--gray-500)', lineHeight: 1.8, margin: '6px 0 12px' }}>
               <div>Sections: {c.sections?.join(', ') || 'none'}</div>
@@ -118,7 +119,7 @@ export default function ClassesPage() {
                 <td><select className="form-select" aria-label="Teacher" value={s.teacherId} onChange={e => setSubject(i, 'teacherId', e.target.value)}>{teacherOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></td>
                 <td><input className="form-input" style={{ width: 76 }} type="number" aria-label="Maximum marks" value={s.maxMarks} onChange={e => setSubject(i, 'maxMarks', e.target.value)} /></td>
                 <td><input className="form-input" style={{ width: 76 }} type="number" aria-label="Pass marks" value={s.passMarks} onChange={e => setSubject(i, 'passMarks', e.target.value)} /></td>
-                <td><button type="button" className="btn btn-ghost btn-sm" aria-label="Remove subject" onClick={() => setForm(f => ({ ...f, subjects: f.subjects.filter((_, j) => j !== i) }))}>✕</button></td>
+                <td><button type="button" className="btn btn-ghost btn-sm" aria-label="Remove subject" onClick={() => setForm(f => ({ ...f, subjects: f.subjects.filter((_, j) => j !== i) }))}><Icon e="✕" size={16} /></button></td>
               </tr>
             ))}</tbody>
           </table></div>

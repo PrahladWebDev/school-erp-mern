@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { attendanceAPI, classAPI, studentAPI } from '../../api';
 import { Card, PageLoader } from '../../components/common';
@@ -112,7 +113,7 @@ export default function TeacherAttendancePage() {
       </div>
 
       <Card title="Select Class & Date">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16 }}>
           <div className="form-group">
             <label className="form-label">Class *</label>
             <select className="form-select" value={form.classId}
@@ -143,22 +144,22 @@ export default function TeacherAttendancePage() {
           {/* Already marked banner showing who did it */}
           {alreadyMarked && (
             <div style={{
-              background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8,
-              padding: '10px 14px', marginBottom: 16, fontSize: '0.875rem', color: '#92400e',
+              background: 'var(--warning-bg)', border: '1px solid #fde68a', borderRadius: 8,
+              padding: '10px 14px', marginBottom: 16, fontSize: '0.97rem', color: '#92400e',
               display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'
             }}>
-              <span>⚠️ Attendance already marked</span>
+              <span><Icon e="⚠️" size={16} /> Attendance already marked</span>
               {markedInfo?.markedByRole && (
                 <span style={{
                   background: markedInfo.markedByRole === 'teacher' ? '#16a34a' : '#1e3a5f',
-                  color: '#fff', borderRadius: 99, padding: '1px 8px', fontSize: '0.72rem', fontWeight: 600
+                  color: '#fff', borderRadius: 99, padding: '1px 8px', fontSize: '0.85rem', fontWeight: 600
                 }}>
                   {ROLE_LABEL[markedInfo.markedByRole] || markedInfo.markedByRole}
                 </span>
               )}
               {markedInfo?.markedByName && <span>{markedInfo.markedByName}</span>}
               {markedInfo?.markedAt && (
-                <span style={{ fontSize: '0.78rem', color: '#b45309' }}>
+                <span style={{ fontSize: '0.9rem', color: '#b45309' }}>
                   · {new Date(markedInfo.markedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               )}
@@ -167,11 +168,11 @@ export default function TeacherAttendancePage() {
           )}
 
           {/* Summary bar */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10, marginBottom: 16 }}>
             {STATUS_OPTS.map(o => (
               <div key={o.value} style={{ textAlign: 'center', padding: '8px', background: o.bg, borderRadius: 8 }}>
                 <div style={{ fontSize: '1.3rem', fontWeight: 700, color: o.color }}>{counts[o.value]}</div>
-                <div style={{ fontSize: '0.7rem', color: o.color, fontWeight: 600, textTransform: 'uppercase' }}>{o.value}</div>
+                <div style={{ fontSize: '0.85rem', color: o.color, fontWeight: 600, }}>{o.value}</div>
               </div>
             ))}
           </div>
@@ -190,11 +191,11 @@ export default function TeacherAttendancePage() {
                   const opt = STATUS_OPTS.find(o => o.value === cur);
                   return (
                     <tr key={s._id} style={{ background: opt?.bg + '55' }}>
-                      <td style={{ color: 'var(--gray-400)', fontSize: '0.8rem' }}>{i + 1}</td>
-                      <td style={{ fontWeight: 500, fontSize: '0.85rem' }}>{s.admissionNumber}</td>
+                      <td style={{ color: 'var(--gray-400)', fontSize: '0.92rem' }}>{i + 1}</td>
+                      <td style={{ fontWeight: 500, fontSize: '0.95rem' }}>{s.admissionNumber}</td>
                       <td>
                         <div style={{ fontWeight: 500 }}>{s.firstName} {s.lastName}</div>
-                        {s.rollNumber && <div style={{ fontSize: '0.72rem', color: 'var(--gray-400)' }}>Roll: {s.rollNumber}</div>}
+                        {s.rollNumber && <div style={{ fontSize: '0.85rem', color: 'var(--gray-400)' }}>Roll: {s.rollNumber}</div>}
                       </td>
                       <td style={{ color: 'var(--gray-400)' }}>{s.section || '—'}</td>
                       {STATUS_OPTS.map(o => (
@@ -207,7 +208,7 @@ export default function TeacherAttendancePage() {
                               borderColor: cur === o.value ? o.color : 'transparent',
                               background: cur === o.value ? o.bg : 'var(--gray-100)',
                               color: cur === o.value ? o.color : 'var(--gray-400)',
-                              fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer'
+                              fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer'
                             }}
                           >{o.label}</button>
                         </td>
@@ -221,7 +222,7 @@ export default function TeacherAttendancePage() {
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 16 }}>
             <button className="btn btn-primary" onClick={handleMark} disabled={saving}>
-              {saving ? 'Saving...' : alreadyMarked ? '✓ Update Attendance' : '✓ Submit Attendance'}
+              {withIcon(saving ? 'Saving...' : alreadyMarked ? '✓ Update Attendance' : '✓ Submit Attendance')}
             </button>
           </div>
         </Card>

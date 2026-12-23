@@ -88,12 +88,12 @@ export default function ExamMarksPage() {
         {!students.length ? <p style={{ textAlign: 'center', padding: 32, color: 'var(--gray-500)' }}>No active students in this class for {exam.academicYear}.</p> : (
           <div className="table-wrapper"><table>
             <thead><tr><th>Roll</th><th>Student</th>
-              {exam.subjects.map(s => <th key={s.subjectName}>{s.subjectName}<div style={{ fontSize: '0.7rem', fontWeight: 400 }}>Max {s.maxMarks}, pass {s.passMarks}</div></th>)}
+              {exam.subjects.map(s => <th key={s.subjectName}>{s.subjectName}<div style={{ fontSize: '0.85rem', fontWeight: 400 }}>Max {s.maxMarks}, pass {s.passMarks}</div></th>)}
               <th>Total</th></tr></thead>
             <tbody>{students.map(s => (
               <tr key={s._id}>
                 <td>{s.rollNumber}</td>
-                <td style={{ whiteSpace: 'nowrap' }}><strong>{nameOf(s)}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{s.admissionNumber}{s.section && ` · ${s.section}`}</div></td>
+                <td style={{ whiteSpace: 'nowrap' }}><strong>{nameOf(s)}</strong><div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{s.admissionNumber}{s.section && ` · ${s.section}`}</div></td>
                 {exam.subjects.map(sub => {
                   const m = marks[s._id][sub.subjectName];
                   if (!canEdit(sub.subjectName)) return <td key={sub.subjectName}>{m.absent ? 'AB' : m.value === '' ? '—' : m.value}</td>;

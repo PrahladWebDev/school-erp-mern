@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { frontDeskAPI } from '../../api';
@@ -33,7 +34,7 @@ export default function FrontDeskPage() {
 
   const act = async (fn, after) => {
     setSaving(true);
-    try { const { data: r } = await fn(); (r.data?.otpSent === false ? toast : toast.success)(r.message, r.data?.otpSent === false ? { icon: '⚠️', duration: 7000 } : undefined); after?.(r.data); load(); }
+    try { const { data: r } = await fn(); (r.data?.otpSent === false ? toast : toast.success)(r.message, r.data?.otpSent === false ? { icon: <Icon e="⚠️" />, duration: 7000 } : undefined); after?.(r.data); load(); }
     catch (err) { toast.error(errMsg(err)); } finally { setSaving(false); }
   };
   const saveVisitor = () => (!visitor.name.trim() || !visitor.mobile.trim() ? toast.error('Name and mobile are required')
@@ -61,7 +62,7 @@ export default function FrontDeskPage() {
       <div className="card mb-4"><div className="filter-bar" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <SearchInput value={filters.search} onChange={v => setFilters(f => ({ ...f, search: v, page: 1 }))} placeholder="Name, mobile or pass no..." />
         <input type="date" className="form-input" style={{ width: 160 }} aria-label="Date" value={filters.date} disabled={filters.inside} onChange={e => setFilters(f => ({ ...f, date: e.target.value, page: 1 }))} />
-        {tab === 'visitors' && <label style={{ fontSize: '0.875rem', display: 'flex', gap: 6 }}><input type="checkbox" checked={filters.inside} onChange={e => setFilters(f => ({ ...f, inside: e.target.checked, page: 1 }))} /> <span>Still inside</span>{ready && ` (${data.inside || 0})`}</label>}
+        {tab === 'visitors' && <label style={{ fontSize: '0.97rem', display: 'flex', gap: 6 }}><input type="checkbox" checked={filters.inside} onChange={e => setFilters(f => ({ ...f, inside: e.target.checked, page: 1 }))} /> <span>Still inside</span>{ready && ` (${data.inside || 0})`}</label>}
       </div></div>
 
       {!ready ? <PageLoader /> : <Card><div className="table-wrapper">
@@ -69,22 +70,22 @@ export default function FrontDeskPage() {
           <thead><tr><th>Pass</th><th>Visitor</th><th>Purpose</th><th>In</th><th>Out</th><th /></tr></thead>
           <tbody>{data.visitors.map(v => <tr key={v._id}>
             <td>{v.passNumber}</td>
-            <td><strong>{v.name}</strong>{v.people > 1 && ` +${v.people - 1}`}<div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{v.mobile}{v.vehicleNumber && ` · ${v.vehicleNumber}`}</div></td>
-            <td>{titleCase(v.purpose)}<div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{v.toMeet}</div></td>
+            <td><strong>{v.name}</strong>{v.people > 1 && ` +${v.people - 1}`}<div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{v.mobile}{v.vehicleNumber && ` · ${v.vehicleNumber}`}</div></td>
+            <td>{titleCase(v.purpose)}<div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{v.toMeet}</div></td>
             <td>{fmtDateTime(v.checkIn)}</td><td>{v.checkOut ? fmtDateTime(v.checkOut) : <span className="badge badge-warning">Inside</span>}</td>
             <td>{!v.checkOut && <button className="btn btn-primary btn-sm" disabled={saving} onClick={() => act(() => frontDeskAPI.checkOut(v._id))}>Check Out</button>}</td></tr>)}
           {!data.visitors.length && <tr><td colSpan={6} style={{ textAlign: 'center', padding: 28, color: 'var(--gray-500)' }}>No visitors.</td></tr>}</tbody>
         </table> : <table>
           <thead><tr><th>Pass</th><th>Student</th><th>Picked up by</th><th>Reason</th><th>Status</th><th /></tr></thead>
           <tbody>{data.passes.map(p => <tr key={p._id}>
-            <td>{p.passNumber}<div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{fmtDateTime(p.createdAt)}</div></td>
-            <td><strong>{p.studentName}</strong><div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{p.admissionNumber} · {p.className}</div></td>
-            <td>{p.pickupName}<div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{p.pickupRelation}</div></td><td>{p.reason}</td>
-            <td><span className={`badge badge-${COLOR[p.status]}`}>{titleCase(p.status)}</span>{p.verifiedBy && <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }} title={p.overrideReason}>{p.verifiedBy === 'otp' ? 'Parent OTP' : 'Admin approved'}</div>}</td>
+            <td>{p.passNumber}<div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{fmtDateTime(p.createdAt)}</div></td>
+            <td><strong>{p.studentName}</strong><div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{p.admissionNumber} · {p.className}</div></td>
+            <td>{p.pickupName}<div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{p.pickupRelation}</div></td><td>{p.reason}</td>
+            <td><span className={`badge badge-${COLOR[p.status]}`}>{titleCase(p.status)}</span>{p.verifiedBy && <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }} title={p.overrideReason}>{p.verifiedBy === 'otp' ? 'Parent OTP' : 'Admin approved'}</div>}</td>
             <td><div className="row-actions">
               {p.status === 'waiting' && <><button className="btn btn-primary btn-sm" onClick={() => { setOtp(''); setVerify(p); }}>Enter OTP</button>
                 <button className="btn btn-ghost btn-sm" disabled={saving} onClick={() => window.confirm('Cancel this gate pass?') && act(() => frontDeskAPI.cancelPass(p._id))}>Cancel</button></>}
-              {p.status === 'left' && <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(frontDeskAPI.getPassPdf(p._id), `${p.passNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 Print</button>}
+              {p.status === 'left' && <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(frontDeskAPI.getPassPdf(p._id), `${p.passNumber}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> Print</button>}
             </div></td></tr>)}
           {!data.passes.length && <tr><td colSpan={6} style={{ textAlign: 'center', padding: 28, color: 'var(--gray-500)' }}>No gate passes.</td></tr>}</tbody>
         </table>}</div>

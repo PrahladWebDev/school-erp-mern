@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import toast from 'react-hot-toast';
 import { transportAPI } from '../../api';
 import { Card, PageLoader, EmptyState, Modal } from '../../components/common';
@@ -46,8 +47,8 @@ export default function TransportPage() {
       </div>
       {!routes.length ? <EmptyState icon="🚌" title="No routes yet" /> : <div className="grid-2">{routes.map(r => (
         <Card key={r._id} title={r.name} action={<span className={`badge badge-${r.passengers >= r.capacity ? 'danger' : 'success'}`}>{r.passengers} of {r.capacity} seats</span>}>
-          <p style={{ fontSize: '0.875rem', color: 'var(--gray-500)', margin: '0 0 8px' }}>{[r.vehicleNumber, r.driverName, r.driverMobile].filter(Boolean).join(' · ') || 'No vehicle details'}</p>
-          {r.stops.map(s => <div key={s._id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', padding: '4px 0', borderBottom: '1px solid var(--gray-100)' }}><span>{s.pickupTime && `${s.pickupTime} `}<strong>{s.name}</strong>{s.dropTime && ` (drop ${s.dropTime})`}</span><span>{s.monthlyFee ? `${inr(s.monthlyFee)}/month` : 'Free'}</span></div>)}
+          <p style={{ fontSize: '0.97rem', color: 'var(--gray-500)', margin: '0 0 8px' }}>{[r.vehicleNumber, r.driverName, r.driverMobile].filter(Boolean).join(' · ') || 'No vehicle details'}</p>
+          {r.stops.map(s => <div key={s._id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.97rem', padding: '4px 0', borderBottom: '1px solid var(--gray-100)' }}><span>{s.pickupTime && `${s.pickupTime} `}<strong>{s.name}</strong>{s.dropTime && ` (drop ${s.dropTime})`}</span><span>{s.monthlyFee ? `${inr(s.monthlyFee)}/month` : 'Free'}</span></div>)}
           <div className="row-actions mt-4">
             <button className="btn btn-primary btn-sm" onClick={() => openRoute(r)}>Students</button>
             <button className="btn btn-ghost btn-sm" onClick={() => setForm({ ...r, vehicleNumber: r.vehicleNumber || '', driverName: r.driverName || '', driverMobile: r.driverMobile || '' })}>Edit</button>
@@ -72,20 +73,20 @@ export default function TransportPage() {
               <td><input className="form-input" type="time" aria-label="Pickup time" value={s.pickupTime || ''} onChange={e => setStop(i, 'pickupTime', e.target.value)} /></td>
               <td><input className="form-input" type="time" aria-label="Drop time" value={s.dropTime || ''} onChange={e => setStop(i, 'dropTime', e.target.value)} /></td>
               <td><input className="form-input" type="number" min="0" aria-label="Monthly fee" value={s.monthlyFee} onChange={e => setStop(i, 'monthlyFee', e.target.value)} /></td>
-              <td><button type="button" className="btn btn-ghost btn-sm" aria-label="Remove stop" onClick={() => setForm(f => ({ ...f, stops: f.stops.filter((_, j) => j !== i) }))}>✕</button></td>
+              <td><button type="button" className="btn btn-ghost btn-sm" aria-label="Remove stop" onClick={() => setForm(f => ({ ...f, stops: f.stops.filter((_, j) => j !== i) }))}><Icon e="✕" size={16} /></button></td>
             </tr>)}</tbody></table></div>
           <button type="button" className="btn btn-ghost btn-sm mt-4" onClick={() => setForm(f => ({ ...f, stops: [...f.stops, stop()] }))}>+ Add stop</button>
         </>}
       </Modal>
 
       <Modal isOpen={!!route} onClose={() => setRoute(null)} title={`${route?.name}: ${students.length} students`} size="modal-lg" footer={
-        <button className="btn btn-ghost" disabled={!students.length} onClick={() => downloadCsv(`${route.name}.csv`, [['Stop', 'Student', 'Admission No', 'Class', 'Parent', 'Mobile'], ...students.map(s => [s.stopName, s.name, s.admissionNumber, s.className, s.guardianName, s.guardianMobile])])}>⬇ CSV</button>}>
+        <button className="btn btn-ghost" disabled={!students.length} onClick={() => downloadCsv(`${route.name}.csv`, [['Stop', 'Student', 'Admission No', 'Class', 'Parent', 'Mobile'], ...students.map(s => [s.stopName, s.name, s.admissionNumber, s.className, s.guardianName, s.guardianMobile])])}><Icon e="⬇" size={16} /> CSV</button>}>
         {route && <>
           <div className="form-grid">
             <StudentPicker value={add.student} onChange={s => setAdd(a => ({ ...a, student: s }))} label="Add a student" />
             <Field label="Stop" value={add.stopName} onChange={v => setAdd(a => ({ ...a, stopName: v }))} options={route.stops.map(s => s.name)} />
           </div>
-          <label style={{ display: 'flex', gap: 8, fontSize: '0.875rem', marginBottom: 12 }}><input type="checkbox" checked={add.addFees} onChange={e => setAdd(a => ({ ...a, addFees: e.target.checked }))} /> Add the monthly fee from this month to the end of the session</label>
+          <label style={{ display: 'flex', gap: 8, fontSize: '0.97rem', marginBottom: 12 }}><input type="checkbox" checked={add.addFees} onChange={e => setAdd(a => ({ ...a, addFees: e.target.checked }))} /> Add the monthly fee from this month to the end of the session</label>
           <button className="btn btn-primary btn-sm mb-4" disabled={!add.student || saving} onClick={() => act(() => transportAPI.assign(route._id, { studentId: add.student._id, stopName: add.stopName, addFees: add.addFees }), () => openRoute(route))}>Add to Route</button>
           {students.length > 0 && <div className="table-wrapper"><table><thead><tr><th>Stop</th><th>Student</th><th>Class</th><th>Parent</th><th /></tr></thead>
             <tbody>{students.map(s => <tr key={s._id}><td>{s.stopName}</td><td><strong>{s.name}</strong></td><td>{s.className}</td><td>{s.guardianName} {s.guardianMobile}</td>

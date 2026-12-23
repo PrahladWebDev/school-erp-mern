@@ -41,33 +41,27 @@ export default function ParentDashboard() {
       <ChildPicker {...kids} />
 
       <div className="grid-4 mb-5">
-        <StatCard icon="💰" label="Overdue fees" value={inr(data.fees.overdueAmount)} color="#dc2626" bg="#fef2f2" />
-        <StatCard icon="📋" label="Total fees due" value={inr(data.fees.dueAmount)} color="#d97706" bg="#fffbeb" />
-        <StatCard icon="✅" label="Attendance" value={data.attendance.total ? `${data.attendance.percentage}%` : '—'} color="#16a34a" bg="#f0fdf4" />
-        <StatCard icon="📚" label="Homework to do" value={data.homeworkCount} color="#1e3a5f" bg="#e8f0fe" />
+        <StatCard icon="💰" label="Overdue fees" value={inr(data.fees.overdueAmount)} color="var(--danger)" bg="var(--danger-bg)" />
+        <StatCard icon="📋" label="Total fees due" value={inr(data.fees.dueAmount)} color="var(--warning)" bg="var(--warning-bg)" />
+        <StatCard icon="✅" label="Attendance" value={data.attendance.total ? `${data.attendance.percentage}%` : '—'} color="var(--success)" bg="var(--success-bg)" />
+        <StatCard icon="📚" label="Homework to do" value={data.homeworkCount} />
       </div>
 
       <div className="grid-2">
         <Card title="Recent Homework" action={<button className="btn btn-ghost btn-sm" onClick={() => navigate('/parent/homework')}>View All</button>}>
           {data.homeworks.length === 0
-            ? <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem' }}>No active homework</p>
+            ? <p style={{ color: 'var(--gray-400)', fontSize: '0.97rem' }}>No active homework</p>
             : data.homeworks.map(hw => (
-              <div key={hw._id} style={{ padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
-                <div translate="no" style={{ fontWeight: 500, fontSize: '0.875rem' }}>{hw.subject} — {hw.title}</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: 2 }}>Due: {fmtDate(hw.dueDate)}</div>
-              </div>
+              <div key={hw._id} className="list-row"><strong translate="no">{hw.subject} — {hw.title}</strong><small>Due: {fmtDate(hw.dueDate)}</small></div>
             ))
           }
         </Card>
 
         <Card title="Notices" action={<button className="btn btn-ghost btn-sm" onClick={() => navigate('/parent/notices')}>View All</button>}>
           {data.notices.length === 0
-            ? <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem' }}>No notices</p>
+            ? <p style={{ color: 'var(--gray-400)', fontSize: '0.97rem' }}>No notices</p>
             : data.notices.map(n => (
-              <div key={n._id} style={{ padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
-                <div translate="no" style={{ fontWeight: 500, fontSize: '0.875rem' }}>{n.title}</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: 2 }}>{new Date(n.publishDate).toLocaleDateString('en-IN')}</div>
-              </div>
+              <div key={n._id} className="list-row"><strong translate="no">{n.title}</strong><small>{fmtDate(n.publishDate)}</small></div>
             ))
           }
         </Card>

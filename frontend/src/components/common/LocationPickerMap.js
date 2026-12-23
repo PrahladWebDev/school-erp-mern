@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Icon, withIcon } from './Icon';
 
 /**
  * LocationPickerMap
@@ -152,7 +153,7 @@ export default function LocationPickerMap({ lat, lng, onChange }) {
           disabled={searching}
           style={{ flexShrink: 0 }}
         >
-          {searching ? '⏳' : '🔍 Search'}
+          {withIcon(searching ? '⏳' : '🔍 Search')}
         </button>
       </form>
 
@@ -165,7 +166,7 @@ export default function LocationPickerMap({ lat, lng, onChange }) {
           <div style={{
             position: 'absolute', bottom: 10, left: '50%', transform: 'translateX(-50%)',
             background: 'rgba(30,58,95,0.85)', color: '#fff',
-            padding: '6px 14px', borderRadius: 20, fontSize: '0.75rem',
+            padding: '6px 14px', borderRadius: 20, fontSize: '0.88rem',
             pointerEvents: 'none', whiteSpace: 'nowrap', zIndex: 1000,
           }}>
             Click on the map to pin school location
@@ -177,18 +178,18 @@ export default function LocationPickerMap({ lat, lng, onChange }) {
             position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
             justifyContent: 'center', background: 'rgba(255,255,255,0.85)', zIndex: 1001,
           }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--gray-500)' }}>Loading map…</span>
+            <span style={{ fontSize: '0.95rem', color: 'var(--gray-500)' }}>Loading map…</span>
           </div>
         )}
       </div>
 
       {/* Coordinates display */}
       <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
-        <div style={{ flex: 1, background: 'var(--gray-50)', borderRadius: 7, padding: '7px 12px', fontSize: '0.8rem' }}>
+        <div style={{ flex: 1, background: 'var(--gray-50)', borderRadius: 7, padding: '7px 12px', fontSize: '0.92rem' }}>
           <span style={{ color: 'var(--gray-500)' }}>Lat: </span>
           <strong>{lat || '—'}</strong>
         </div>
-        <div style={{ flex: 1, background: 'var(--gray-50)', borderRadius: 7, padding: '7px 12px', fontSize: '0.8rem' }}>
+        <div style={{ flex: 1, background: 'var(--gray-50)', borderRadius: 7, padding: '7px 12px', fontSize: '0.92rem' }}>
           <span style={{ color: 'var(--gray-500)' }}>Lng: </span>
           <strong>{lng || '—'}</strong>
         </div>
@@ -196,13 +197,13 @@ export default function LocationPickerMap({ lat, lng, onChange }) {
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            style={{ color: 'var(--danger, #dc2626)', fontSize: '0.75rem' }}
+            style={{ color: 'var(--danger, #dc2626)', fontSize: '0.88rem' }}
             onClick={() => {
               if (markerRef.current) { markerRef.current.remove(); markerRef.current = null; }
               onChange({ lat: '', lng: '' });
             }}
           >
-            ✕ Clear
+            <Icon e="✕" size={16} /> Clear
           </button>
         )}
       </div>

@@ -37,7 +37,7 @@ export default function ApplyPage() {
           <div style={{ textAlign: 'center', marginBottom: 24 }}>
             {school.logo?.url && <img src={school.logo.url} alt="" style={{ height: 64, marginBottom: 8 }} />}
             <h1 style={{ fontSize: '1.5rem' }}>{school.name}</h1>
-            <p style={{ color: 'var(--gray-500)', fontSize: '0.875rem' }}>{['line1', 'village', 'district', 'state', 'pincode'].map(k => school.address?.[k]).filter(Boolean).join(', ')}{school.phone && <><br />Phone: {school.phone}</>}</p>
+            <p style={{ color: 'var(--gray-500)', fontSize: '0.97rem' }}>{['line1', 'village', 'district', 'state', 'pincode'].map(k => school.address?.[k]).filter(Boolean).join(', ')}{school.phone && <><br />Phone: {school.phone}</>}</p>
           </div>
           {done ? (
             <div style={{ textAlign: 'center', padding: 24 }}>

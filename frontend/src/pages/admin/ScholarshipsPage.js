@@ -44,7 +44,7 @@ export default function ScholarshipsPage() {
       </div>
       {!list.length ? <EmptyState icon="🎓" title="No scholarships" /> : list.map(s => (
         <Card key={s._id} className="mb-4" title={s.name} action={<button className="btn btn-outline btn-sm" onClick={() => setApplyTo(s)}>+ Add Student</button>}>
-          <p style={{ fontSize: '0.875rem', color: 'var(--gray-500)', margin: '0 0 10px' }}>
+          <p style={{ fontSize: '0.97rem', color: 'var(--gray-500)', margin: '0 0 10px' }}>
             {titleCase(s.type)} · {inr(s.amount)}{s.applicationDeadline && ` · last date ${fmtDate(s.applicationDeadline)}`}{s.criteria && ` · ${s.criteria}`}{s.description && <><br />{s.description}</>}
           </p>
           {s.applications?.length > 0 && <div className="table-wrapper"><table>

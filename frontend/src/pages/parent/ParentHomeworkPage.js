@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon, withIcon } from '../../components/common/Icon';
 import { homeworkAPI } from '../../api';
 import { Card, PageLoader, EmptyState } from '../../components/common';
 import { useChildren, ChildPicker, NoChild } from '../../components/common/forms';
@@ -40,8 +41,8 @@ export default function ParentHomeworkPage() {
                   <tr key={hw._id}>
                     <td style={{ fontWeight: 500 }}>{hw.subject}</td>
                     <td translate="no">{hw.title}</td>
-                    <td translate="no" style={{ minWidth: 180, whiteSpace: 'pre-wrap', color: 'var(--gray-500)' }}>{hw.description || '—'}{hw.attachments?.map(a => <div key={a.url}><a href={a.url} target="_blank" rel="noreferrer">📎 {a.name}</a></div>)}</td>
-                    <td style={{ color: overdue ? 'var(--danger)' : undefined }}>{fmtDate(hw.dueDate)}{overdue ? ' ⚠️' : ''}</td>
+                    <td translate="no" style={{ minWidth: 180, whiteSpace: 'pre-wrap', color: 'var(--gray-500)' }}>{hw.description || '—'}{hw.attachments?.map(a => <div key={a.url}><a href={a.url} target="_blank" rel="noreferrer"><Icon e="📎" size={16} /> {a.name}</a></div>)}</td>
+                    <td style={{ color: overdue ? 'var(--danger)' : undefined }}>{fmtDate(hw.dueDate)}{withIcon(overdue ? ' ⚠️' : '')}</td>
                     <td><span className={`badge badge-${hw.status === 'active' ? 'success' : 'gray'}`}>{hw.status}</span></td>
                   </tr>
                 );

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
 import { superAdminAPI } from '../../api';
 import { SearchInput, Pagination, PageLoader, EmptyState } from '../../components/common';
@@ -78,13 +79,13 @@ export default function SchoolsList() {
                   <tr key={s._id}>
                     <td>
                       <div style={{ fontWeight:600 }}>{s.name}</div>
-                      <div style={{ fontSize:'0.75rem', color:'var(--gray-400)' }}>{s.adminEmail}</div>
+                      <div style={{ fontSize: '0.88rem', color:'var(--gray-400)' }}>{s.adminEmail}</div>
                     </td>
-                    <td><code style={{ background:'var(--gray-100)', padding:'2px 6px', borderRadius:4, fontSize:'0.8rem' }}>{s.schoolCode}</code></td>
-                    <td style={{ fontSize:'0.875rem' }}>{s.address?.district}, {s.address?.state}</td>
+                    <td><code style={{ background:'var(--gray-100)', padding:'2px 6px', borderRadius:4, fontSize: '0.92rem' }}>{s.schoolCode}</code></td>
+                    <td style={{ fontSize: '0.97rem' }}>{s.address?.district}, {s.address?.state}</td>
                     <td>
                       <span style={{
-                        fontSize:'0.72rem', fontWeight:700, padding:'3px 8px', borderRadius:999, textTransform:'capitalize',
+                        fontSize: '0.85rem', fontWeight:700, padding:'3px 8px', borderRadius:999, textTransform:'capitalize',
                         background:(PLAN_COLOR[s.subscription?.planName]||'#6b7280')+'20',
                         color: PLAN_COLOR[s.subscription?.planName]||'#6b7280'
                       }}>{s.subscription?.planName || 'basic'}</span>
@@ -94,7 +95,7 @@ export default function SchoolsList() {
                     <td>
                       <div style={{ display:'flex', gap:6 }}>
                         <button className="btn btn-sm btn-outline"
-                          onClick={() => navigate(`/super-admin/schools/${s._id}/edit`)}>✏️ Edit</button>
+                          onClick={() => navigate(`/super-admin/schools/${s._id}/edit`)}><Icon e="✏️" size={16} /> Edit</button>
                         {s.status === 'active'
                           ? <button className="btn btn-sm" style={{ background:'var(--danger-bg)',color:'var(--danger)',border:'none' }}
                               onClick={() => handleStatusChange(s._id,'suspended')}>Suspend</button>
@@ -102,7 +103,7 @@ export default function SchoolsList() {
                               onClick={() => handleStatusChange(s._id,'active')}>Activate</button>
                         }
                         <button className="btn btn-sm btn-outline" title="Drop this school's cached DB connection"
-                          onClick={() => handleClearCache(s._id)}>🧹</button>
+                          onClick={() => handleClearCache(s._id)}><Icon e="🧹" size={16} /></button>
                       </div>
                     </td>
                   </tr>

@@ -103,7 +103,7 @@ const ProtectedRoute = ({ children, roles }) => {
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
           <div className="spinner" style={{ width: 32, height: 32, borderWidth: 3, margin: '0 auto 12px' }} />
-          <p style={{ color: 'var(--gray-500)', fontSize: '0.875rem' }}>Loading...</p>
+          <p style={{ color: 'var(--gray-500)', fontSize: '0.97rem' }}>Loading...</p>
         </div>
       </div>
     );
@@ -150,7 +150,7 @@ export default function App() {
         position="top-right"
         toastOptions={{
           duration: 3500,
-          style: { fontFamily: 'Inter, sans-serif', fontSize: '0.875rem' },
+          style: { fontFamily: 'Inter, sans-serif', fontSize: '0.97rem' },
           success: { iconTheme: { primary: '#16a34a', secondary: '#fff' } },
           error:   { iconTheme: { primary: '#dc2626', secondary: '#fff' } },
         }}

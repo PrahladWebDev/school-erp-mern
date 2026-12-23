@@ -1,11 +1,12 @@
 import React from 'react';
+import { Icon, withIcon } from './Icon';
 
 // ─── Stat Card ─────────────────────────────────────────────────────────────────
-export function StatCard({ icon, label, value, change, changeType = 'up', color = '#1e3a5f', bg = '#e8f0fe' }) {
+export function StatCard({ icon, label, value, change, changeType = 'up', color = 'var(--primary)', bg = 'var(--primary-soft)' }) {
   return (
     <div className="stat-card">
       <div className="stat-icon" style={{ background: bg, color }}>
-        <span>{icon}</span>
+        <Icon e={icon} size={22} />
       </div>
       <div className="stat-info">
         <div className="stat-value">{value ?? '—'}</div>
@@ -27,8 +28,8 @@ export function Modal({ isOpen, onClose, title, children, size = '', footer }) {
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${size}`} role="dialog" aria-modal="true">
         <div className="modal-header">
-          <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>{title}</h3>
-          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">✕</button>
+          <h3 className="modal-title">{withIcon(title, 18)}</h3>
+          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close"><Icon e="✕" size={16} /></button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-footer">{footer}</div>}
@@ -73,7 +74,7 @@ export function PageLoader({ message = 'Loading...' }) {
   return (
     <div className="page-loader">
       <div className="spinner spinner-lg" />
-      <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem' }}>{message}</p>
+      <p style={{ color: 'var(--gray-400)', fontSize: '0.97rem' }}>{message}</p>
     </div>
   );
 }
@@ -82,9 +83,9 @@ export function PageLoader({ message = 'Loading...' }) {
 export function EmptyState({ icon = '📭', title = 'No data found', description, action }) {
   return (
     <div className="empty-state">
-      <div className="empty-state-icon">{icon}</div>
+      <div className="empty-state-icon"><Icon e={icon} size={28} /></div>
       <h3>{title}</h3>
-      {description && <p style={{ fontSize: '0.875rem', maxWidth: 320 }}>{description}</p>}
+      {description && <p style={{ fontSize: '0.97rem', maxWidth: 320 }}>{description}</p>}
       {action && <div style={{ marginTop: 16 }}>{action}</div>}
     </div>
   );
@@ -133,11 +134,11 @@ export function ConfirmDialog({ isOpen, onClose, onConfirm, title, message, conf
 }
 
 // ─── Avatar ────────────────────────────────────────────────────────────────────
-export function Avatar({ src, name, size = 'md', color = '#1e3a5f' }) {
+export function Avatar({ src, name, size = 'md' }) {
   const initials = name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?';
   if (src) return <img src={src} alt={name} className={`avatar avatar-${size}`} />;
   return (
-    <div className={`avatar avatar-${size}`} style={{ background: color + '22', color }}>
+    <div className={`avatar avatar-${size}`} style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
       {initials}
     </div>
   );
@@ -152,7 +153,7 @@ export function ProgressBar({ value, max = 100, type = '' }) {
       <div className="progress-bar" style={{ flex: 1 }}>
         <div className={`progress-fill ${type || t}`} style={{ width: `${pct}%` }} />
       </div>
-      <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--gray-600)', minWidth: 36 }}>{pct}%</span>
+      <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--gray-600)', minWidth: 36 }}>{pct}%</span>
     </div>
   );
 }
@@ -163,7 +164,7 @@ export function Card({ title, children, action, className = '' }) {
     <div className={`card ${className}`}>
       {title && (
         <div className="card-header">
-          <h3 className="card-title">{title}</h3>
+          <h3 className="card-title">{withIcon(title, 18)}</h3>
           {action}
         </div>
       )}
@@ -176,7 +177,7 @@ export function Card({ title, children, action, className = '' }) {
 export function SearchInput({ value, onChange, placeholder = 'Search...' }) {
   return (
     <div className="search-bar">
-      <span className="search-icon">🔍</span>
+      <span className="search-icon"><Icon e="🔍" size={17} /></span>
       <input
         className="form-input"
         type="text"
@@ -198,10 +199,10 @@ export function Tabs({ tabs, activeTab, onTab }) {
           className={`tab-btn ${activeTab === tab.key ? 'active' : ''}`}
           onClick={() => onTab(tab.key)}
         >
-          {tab.icon && <span style={{ marginRight: 6 }}>{tab.icon}</span>}
-          {tab.label}
+          {tab.icon && <Icon e={tab.icon} size={16} />}
+          {typeof tab.label === 'string' ? (/^[A-Za-z0-9]/.test(tab.label) ? <span>{tab.label}</span> : withIcon(tab.label)) : tab.label}
           {tab.count !== undefined && (
-            <span style={{ marginLeft: 6, fontSize: '0.72rem', background: 'var(--gray-200)', padding: '1px 6px', borderRadius: 999 }}>
+            <span style={{ marginLeft: 6, fontSize: '0.85rem', background: 'var(--gray-200)', padding: '1px 6px', borderRadius: 999 }}>
               {tab.count}
             </span>
           )}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useParams, useNavigate } from 'react-router-dom';
 import { superAdminAPI } from '../../api';
 import { Card, PageLoader } from '../../components/common';
@@ -100,7 +101,7 @@ export default function EditSchoolPage() {
       <div className="page-header">
         <div className="page-header-left">
           <h1>Edit School</h1>
-          <p style={{ fontSize: '0.8rem', color: 'var(--gray-400)', marginTop: 4 }}>
+          <p style={{ fontSize: '0.92rem', color: 'var(--gray-400)', marginTop: 4 }}>
             DB: <code style={{ background: 'var(--gray-100)', padding: '2px 6px', borderRadius: 4 }}>{dbInfo.dbName}</code>
             &nbsp;·&nbsp;Code: <code style={{ background: 'var(--gray-100)', padding: '2px 6px', borderRadius: 4 }}>{dbInfo.schoolCode}</code>
           </p>
@@ -120,10 +121,10 @@ export default function EditSchoolPage() {
         borderRadius: 8,
         padding: '10px 16px',
         marginBottom: 20,
-        fontSize: '0.85rem',
+        fontSize: '0.95rem',
         color: 'var(--primary, #1a56db)',
       }}>
-        ℹ️ Changing the <strong>School Name</strong> will automatically update the database name and flush the connection cache — no stale data will appear.
+        <Icon e="ℹ️" size={16} /> Changing the <strong>School Name</strong> will automatically update the database name and flush the connection cache — no stale data will appear.
       </div>
 
       <Card title="Basic Information">
@@ -157,7 +158,7 @@ export default function EditSchoolPage() {
       </Card>
 
       <Card title="Location & Branding" className="mt-4">
-        <div style={{ marginBottom: 10, fontSize: '0.8rem', color: 'var(--gray-500)' }}>
+        <div style={{ marginBottom: 10, fontSize: '0.92rem', color: 'var(--gray-500)' }}>
           Search for a place or click on the map to update the school's pin on Explore Map.
         </div>
         <LocationPickerMap

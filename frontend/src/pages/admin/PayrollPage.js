@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import toast from 'react-hot-toast';
 import { teacherAPI } from '../../api';
 import { Card, PageLoader, Modal, StatCard } from '../../components/common';
@@ -29,7 +30,7 @@ export default function PayrollPage() {
     catch (err) { toast.error(errMsg(err)); } finally { setSaving(false); }
   };
   const run = () => act(() => teacherAPI.runPayroll({ month, deductAbsence }), d => {
-    if (d.data.noSalary.length) toast(`No basic salary set for: ${d.data.noSalary.join(', ')}`, { icon: '⚠️', duration: 8000 });
+    if (d.data.noSalary.length) toast(`No basic salary set for: ${d.data.noSalary.join(', ')}`, { icon: <Icon e="⚠️" />, duration: 8000 });
   });
 
   const records = rows.flatMap(r => r.records.map(rec => ({ ...rec, staff: r })));
@@ -43,38 +44,38 @@ export default function PayrollPage() {
         <div className="page-header-left"><h1>Payroll</h1><p>Create the month's salaries, adjust them, then mark them paid</p></div>
         <div className="row-actions" style={{ alignItems: 'center' }}>
           <input className="form-input" style={{ width: 170 }} type="month" aria-label="Month" max={monthStr()} value={month} onChange={e => e.target.value && setMonth(e.target.value)} />
-          <label style={{ fontSize: '0.85rem', display: 'flex', gap: 6 }}><input type="checkbox" checked={deductAbsence} onChange={e => setDeduct(e.target.checked)} /> Deduct for absence</label>
+          <label style={{ fontSize: '0.95rem', display: 'flex', gap: 6 }}><input type="checkbox" checked={deductAbsence} onChange={e => setDeduct(e.target.checked)} /> Deduct for absence</label>
           <button className="btn btn-primary" onClick={run} disabled={saving}>Create Salaries</button>
         </div>
       </div>
       <div className="grid-3 mb-4">
         <StatCard icon="💼" label="Total net pay" value={inr(total(records))} />
-        <StatCard icon="✅" label={`Paid (${paid.length})`} value={inr(total(paid))} color="#16a34a" bg="#f0fdf4" />
-        <StatCard icon="⏳" label={`To pay (${records.length - paid.length})`} value={inr(total(records) - total(paid))} color="#dc2626" bg="#fef2f2" />
+        <StatCard icon="✅" label={`Paid (${paid.length})`} value={inr(total(paid))} color="var(--success)" bg="var(--success-bg)" />
+        <StatCard icon="⏳" label={`To pay (${records.length - paid.length})`} value={inr(total(records) - total(paid))} color="var(--danger)" bg="var(--danger-bg)" />
       </div>
       {loading ? <PageLoader /> : (
         <Card title={`Salaries for ${month}`} action={<button className="btn btn-ghost btn-sm" disabled={!records.length} onClick={() => downloadCsv(`payroll-${month}.csv`, [
           ['Employee ID', 'Name', 'Basic', 'Allowances', 'Deductions', 'Net', 'Status', 'Paid On', 'Mode'],
-          ...records.map(r => [r.staff.employeeId, r.staff.name, r.basicSalary, sum(r.allowances || {}), sum(r.deductions || {}), r.netSalary, r.status, r.paidDate ? fmtDate(r.paidDate) : '', r.paidDate ? titleCase(r.paymentMode) : ''])])}>⬇ CSV</button>}>
+          ...records.map(r => [r.staff.employeeId, r.staff.name, r.basicSalary, sum(r.allowances || {}), sum(r.deductions || {}), r.netSalary, r.status, r.paidDate ? fmtDate(r.paidDate) : '', r.paidDate ? titleCase(r.paymentMode) : ''])])}><Icon e="⬇" size={16} /> CSV</button>}>
           <div className="table-wrapper"><table>
             <thead><tr><th>Staff</th><th>Basic</th><th>Allowances</th><th>Deductions</th><th>Net pay</th><th>Status</th><th /></tr></thead>
             <tbody>{rows.map(s => {
               const r = s.records[0];
               return (
                 <tr key={s.teacherId}>
-                  <td><strong>{s.name}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{s.employeeId} · {titleCase(s.designation)}</div></td>
+                  <td><strong>{s.name}</strong><div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{s.employeeId} · {titleCase(s.designation)}</div></td>
                   {!r ? <td colSpan={6} style={{ color: 'var(--gray-500)' }}>{s.basicSalary > 0 ? 'Not created yet' : 'No basic salary set. Add it on the Teachers page.'}</td> : <>
                     <td>{inr(r.basicSalary)}</td><td>{inr(sum(r.allowances || {}))}</td>
-                    <td>{inr(sum(r.deductions || {}))}{r.absentDays > 0 && <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{r.absentDays} days absent</div>}</td>
+                    <td>{inr(sum(r.deductions || {}))}{r.absentDays > 0 && <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{r.absentDays} days absent</div>}</td>
                     <td><strong>{inr(r.netSalary)}</strong></td>
-                    <td><span className={`badge badge-${r.status === 'paid' ? 'success' : 'warning'}`}>{r.status}</span>{r.paidDate && <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{fmtDate(r.paidDate)}</div>}</td>
+                    <td><span className={`badge badge-${r.status === 'paid' ? 'success' : 'warning'}`}>{r.status}</span>{r.paidDate && <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{fmtDate(r.paidDate)}</div>}</td>
                     <td><div className="row-actions">
                       {r.status !== 'paid' && <>
                         <button className="btn btn-primary btn-sm" onClick={() => setPay({ id: s.teacherId, recId: r._id, name: s.name, amount: r.netSalary, paymentMode: 'bank_transfer', paidDate: todayStr() })}>Pay</button>
                         <button className="btn btn-ghost btn-sm" onClick={() => setEdit({ id: s.teacherId, recId: r._id, name: s.name, basicSalary: r.basicSalary, allowances: { hra: 0, da: 0, ta: 0, other: 0, ...r.allowances }, deductions: { pf: 0, tax: 0, other: 0, ...r.deductions }, remarks: r.remarks || '' })}>Edit</button>
                         <button className="btn btn-ghost btn-sm" onClick={() => window.confirm(`Delete the salary of ${s.name} for ${month}?`) && act(() => teacherAPI.deleteSalary(s.teacherId, r._id))}>Delete</button>
                       </>}
-                      <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(teacherAPI.getPayslip(s.teacherId, r._id), `payslip-${s.employeeId}-${month}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 Payslip</button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(teacherAPI.getPayslip(s.teacherId, r._id), `payslip-${s.employeeId}-${month}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> Payslip</button>
                     </div></td>
                   </>}
                 </tr>

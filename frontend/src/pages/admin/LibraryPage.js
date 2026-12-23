@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { libraryAPI, teacherAPI } from '../../api';
@@ -53,7 +54,7 @@ export default function LibraryPage() {
       <div className="page-header">
         <div className="page-header-left"><h1>Library</h1><p>Loan period and fine per day are set in School Settings</p></div>
         <div className="row-actions">
-          {tab === 'overdue' && <button className="btn btn-outline" disabled={saving} onClick={() => act(libraryAPI.remind)}>🔔 Remind All</button>}
+          {tab === 'overdue' && <button className="btn btn-outline" disabled={saving} onClick={() => act(libraryAPI.remind)}><Icon e="🔔" size={16} /> Remind All</button>}
           <button className="btn btn-primary" onClick={() => setBook(BLANK)}>+ Add Book</button>
         </div>
       </div>
@@ -65,7 +66,7 @@ export default function LibraryPage() {
           {tab === 'books' ? <>
             <thead><tr><th>Book</th><th>Accession</th><th>Category</th><th>Shelf</th><th>Available</th><th /></tr></thead>
             <tbody>{data.books.map(b => (
-              <tr key={b._id}><td><strong>{b.title}</strong><div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{b.author}</div></td>
+              <tr key={b._id}><td><strong>{b.title}</strong><div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{b.author}</div></td>
                 <td>{b.accessionNumber}</td><td>{b.category}</td><td>{b.shelf || '—'}</td>
                 <td><span className={`badge badge-${b.availableCopies ? 'success' : 'danger'}`}>{b.availableCopies} of {b.totalCopies}</span></td>
                 <td><div className="row-actions">
@@ -76,8 +77,8 @@ export default function LibraryPage() {
             ))}</tbody></> : <>
             <thead><tr><th>Borrower</th><th>Book</th><th>Issued</th><th>Due</th><th>{tab === 'history' ? 'Returned' : 'Fine so far'}</th><th /></tr></thead>
             <tbody>{data.issues.map(i => (
-              <tr key={i._id}><td><strong>{i.borrowerName}</strong><div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{i.borrowerCode} {i.className && `· ${i.className}`}</div></td>
-                <td>{i.bookTitle}<div style={{ fontSize: '0.78rem', color: 'var(--gray-500)' }}>{i.accessionNumber}</div></td><td>{fmtDate(i.issueDate)}</td>
+              <tr key={i._id}><td><strong>{i.borrowerName}</strong><div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{i.borrowerCode} {i.className && `· ${i.className}`}</div></td>
+                <td>{i.bookTitle}<div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{i.accessionNumber}</div></td><td>{fmtDate(i.issueDate)}</td>
                 <td style={{ color: i.isOverdue ? 'var(--danger)' : undefined }}>{fmtDate(i.dueDate)}</td>
                 <td>{tab === 'history' ? fmtDate(i.returnDate) : i.fine ? inr(i.fine) : '—'}</td>
                 <td>{tab === 'history'

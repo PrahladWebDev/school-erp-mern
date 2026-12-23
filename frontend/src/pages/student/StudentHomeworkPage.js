@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { withIcon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { homeworkAPI } from '../../api';
 import { Card, PageLoader, EmptyState } from '../../components/common';
+import { fmtDate } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function StudentHomeworkPage() {
@@ -58,10 +60,10 @@ export default function StudentHomeworkPage() {
                         {hw.teacherName || '—'}
                       </td>
                       <td style={{ color: 'var(--gray-500)' }}>
-                        {new Date(hw.assignedDate || hw.createdAt).toLocaleDateString('en-IN')}
+                        {fmtDate(hw.assignedDate || hw.createdAt)}
                       </td>
                       <td style={{ color: overdue ? 'var(--danger)' : undefined }}>
-                        {new Date(hw.dueDate).toLocaleDateString('en-IN')}{overdue ? ' ⚠️' : ''}
+                        {fmtDate(hw.dueDate)}{withIcon(overdue ? ' ⚠️' : '')}
                       </td>
                       <td>
                         <span className={`badge badge-${hw.status === 'active' ? 'success' : 'gray'}`}>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { attendanceAPI, classAPI, reportAPI } from '../../api';
 import { Card, PageLoader, ProgressBar } from '../../components/common';
@@ -57,11 +58,11 @@ export default function AttendanceReportPage() {
     <div>
       <div className="page-header">
         <div className="page-header-left"><h1>Attendance Report</h1></div>
-        {report && <button className="btn btn-outline" onClick={() => downloadPdf(reportAPI.getAttendanceSheet({ classId: form.classId, section: form.section || undefined, month: form.month }), `attendance-${form.month}.pdf`).catch(err => toast.error(errMsg(err)))}>⬇ Register PDF</button>}
+        {report && <button className="btn btn-outline" onClick={() => downloadPdf(reportAPI.getAttendanceSheet({ classId: form.classId, section: form.section || undefined, month: form.month }), `attendance-${form.month}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="⬇" size={16} /> Register PDF</button>}
       </div>
 
       <Card title="Filter">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 16, alignItems: 'flex-end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16, alignItems: 'flex-end' }}>
           <div className="form-group">
             <label className="form-label">Class *</label>
             <select className="form-select" value={form.classId} onChange={e => setForm(f => ({ ...f, classId: e.target.value, section: '' }))}>
@@ -89,10 +90,10 @@ export default function AttendanceReportPage() {
       {loading ? <PageLoader /> : report ? (
         <>
           <div className="grid-4 mb-5 mt-4">
-            <div className="stat-card"><div className="stat-icon" style={{ background:'#e8f0fe',color:'#1e3a5f' }}>📅</div><div className="stat-info"><div className="stat-value">{workingDays}</div><div className="stat-label">Days Marked</div></div></div>
-            <div className="stat-card"><div className="stat-icon" style={{ background:'#f0fdf4',color:'#16a34a' }}>👨‍🎓</div><div className="stat-info"><div className="stat-value">{studentRows.length}</div><div className="stat-label">Students</div></div></div>
-            <div className="stat-card"><div className="stat-icon" style={{ background:'#f0fdf4',color:'#16a34a' }}>✅</div><div className="stat-info"><div className="stat-value">{report.avgAttendance || 0}%</div><div className="stat-label">Avg Attendance</div></div></div>
-            <div className="stat-card"><div className="stat-icon" style={{ background:'#fef2f2',color:'#dc2626' }}>⚠️</div><div className="stat-info"><div className="stat-value">{studentRows.filter(s => s.total > 0 && s.percentage < 75).length}</div><div className="stat-label">Below 75%</div></div></div>
+            <div className="stat-card"><div className="stat-icon" style={{ background:'var(--primary-soft)',color:'var(--primary)' }}><Icon e="📅" size={16} /></div><div className="stat-info"><div className="stat-value">{workingDays}</div><div className="stat-label">Days Marked</div></div></div>
+            <div className="stat-card"><div className="stat-icon" style={{ background:'var(--success-bg)',color:'var(--success)' }}><Icon e="👨‍🎓" size={16} /></div><div className="stat-info"><div className="stat-value">{studentRows.length}</div><div className="stat-label">Students</div></div></div>
+            <div className="stat-card"><div className="stat-icon" style={{ background:'var(--success-bg)',color:'var(--success)' }}><Icon e="✅" size={16} /></div><div className="stat-info"><div className="stat-value">{report.avgAttendance || 0}%</div><div className="stat-label">Avg Attendance</div></div></div>
+            <div className="stat-card"><div className="stat-icon" style={{ background:'var(--danger-bg)',color:'var(--danger)' }}><Icon e="⚠️" size={16} /></div><div className="stat-info"><div className="stat-value">{studentRows.filter(s => s.total > 0 && s.percentage < 75).length}</div><div className="stat-label">Below 75%</div></div></div>
           </div>
 
           <Card title="Student-wise Report">
@@ -113,7 +114,7 @@ export default function AttendanceReportPage() {
                       <td>{s.total}</td>
                       <td style={{ minWidth: 140 }}>
                         <ProgressBar value={s.percentage || 0} />
-                        {s.total > 0 && s.percentage < 75 && <span style={{ fontSize: '0.7rem', color: 'var(--danger)' }}>⚠️ Below 75%</span>}
+                        {s.total > 0 && s.percentage < 75 && <span style={{ fontSize: '0.85rem', color: 'var(--danger)' }}><Icon e="⚠️" size={16} /> Below 75%</span>}
                       </td>
                     </tr>
                   ))}

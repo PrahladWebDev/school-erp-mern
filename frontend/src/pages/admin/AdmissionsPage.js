@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
@@ -46,7 +47,7 @@ export default function AdmissionsPage() {
       <div className="page-header">
         <div className="page-header-left"><h1>Admission Enquiries</h1><p>Follow each family from first call to admission</p></div>
         <div className="row-actions">
-          <button className="btn btn-outline" onClick={() => { navigator.clipboard?.writeText(link); toast.success('Link copied. Turn on online admissions in School Settings to accept forms.'); }}>🔗 Online Form Link</button>
+          <button className="btn btn-outline" onClick={() => { navigator.clipboard?.writeText(link); toast.success('Link copied. Turn on online admissions in School Settings to accept forms.'); }}><Icon e="🔗" size={16} /> Online Form Link</button>
           <button className="btn btn-primary" onClick={() => setForm(BLANK)}>+ New Enquiry</button>
         </div>
       </div>
@@ -55,7 +56,7 @@ export default function AdmissionsPage() {
         <div className="filter-bar mb-4"><SearchInput value={filters.search} onChange={v => setFilters(f => ({ ...f, search: v, page: 1 }))} placeholder="Student, parent, mobile or enquiry no..." /></div>
         <div className="seg">
           <button className={!filters.status && !filters.due ? 'on' : ''} onClick={() => setFilters(f => ({ ...f, status: '', due: '', page: 1 }))}>All</button>
-          <button className={filters.due ? 'on' : ''} onClick={() => setFilters(f => ({ ...f, status: '', due: 'true', page: 1 }))}>⏰ Follow up now</button>
+          <button className={filters.due ? 'on' : ''} onClick={() => setFilters(f => ({ ...f, status: '', due: 'true', page: 1 }))}><Icon e="⏰" size={16} /> Follow up now</button>
           {STATUSES.map(s => <button key={s} className={filters.status === s ? 'on' : ''} onClick={() => setFilters(f => ({ ...f, status: s, due: '', page: 1 }))}>{titleCase(s)} ({data.counts[s] || 0})</button>)}
         </div>
       </div>
@@ -66,9 +67,9 @@ export default function AdmissionsPage() {
             <thead><tr><th>Enquiry</th><th>Student</th><th>Class</th><th>Parent</th><th>Follow up</th><th>Status</th><th /></tr></thead>
             <tbody>{data.enquiries.map(e => (
               <tr key={e._id}>
-                <td>{e.enquiryNumber}<div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{fmtDateTime(e.createdAt)} · {titleCase(e.source)}</div></td>
+                <td>{e.enquiryNumber}<div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{fmtDateTime(e.createdAt)} · {titleCase(e.source)}</div></td>
                 <td><strong>{e.studentName}</strong></td><td>{e.classSought}</td>
-                <td>{e.guardianName}<div><a href={`tel:${e.mobile}`} style={{ fontSize: '0.8rem' }}>{e.mobile}</a></div></td>
+                <td>{e.guardianName}<div><a href={`tel:${e.mobile}`} style={{ fontSize: '0.92rem' }}>{e.mobile}</a></div></td>
                 <td style={{ color: e.followUpDate && dateInput(e.followUpDate) <= todayStr() && !['admitted', 'closed'].includes(e.status) ? 'var(--danger)' : undefined }}>{fmtDate(e.followUpDate)}</td>
                 <td><span className={`badge badge-${COLOR[e.status]}`}>{titleCase(e.status)}</span></td>
                 <td><div className="row-actions">
@@ -104,8 +105,8 @@ export default function AdmissionsPage() {
             <Field label="Add a note" full type="textarea" value={form.note} onChange={set('note')} placeholder="What was discussed?" />
           </div>
           {form.notes?.length > 0 && [...form.notes].reverse().map(n => (
-            <div key={n._id} style={{ borderLeft: '3px solid var(--gray-200)', padding: '4px 12px', marginBottom: 8, fontSize: '0.875rem' }}>{n.text}
-              <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{n.byName} · {fmtDateTime(n.at)}</div></div>
+            <div key={n._id} style={{ borderLeft: '3px solid var(--gray-200)', padding: '4px 12px', marginBottom: 8, fontSize: '0.97rem' }}>{n.text}
+              <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{n.byName} · {fmtDateTime(n.at)}</div></div>
           ))}
         </>}
       </Modal>

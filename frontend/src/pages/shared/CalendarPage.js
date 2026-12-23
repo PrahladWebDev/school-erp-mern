@@ -58,12 +58,12 @@ export default function CalendarPage() {
           <button className="btn btn-ghost btn-sm" onClick={() => setMonth(todayStr().slice(0, 7))}>Today</button>
           <button className="btn btn-ghost btn-sm" aria-label="Next month" onClick={() => move(1)}>›</button></div>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
-          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} style={{ textAlign: 'center', fontSize: '0.75rem', fontWeight: 600, color: 'var(--gray-500)' }}>{d}</div>)}
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} style={{ textAlign: 'center', fontSize: '0.88rem', fontWeight: 600, color: 'var(--gray-500)' }}>{d}</div>)}
           {cells.map((day, i) => (
             <div key={day || `x${i}`} style={{ minHeight: 74, padding: 4, borderRadius: 6, border: day ? `1px solid ${day === todayStr() ? 'var(--primary)' : 'var(--gray-200)'}` : 'none', overflow: 'hidden' }}>
               {day && <>
-                <div style={{ fontSize: '0.75rem', fontWeight: day === todayStr() ? 700 : 400, color: i % 7 === 6 ? 'var(--danger)' : undefined }}>{Number(day.slice(8))}</div>
-                {on(day).map(e => <div key={e._id} className={`badge badge-${COLOR[e.type]}`} title={e.title} onClick={() => edit(e)} style={{ display: 'block', borderRadius: 4, marginTop: 2, fontSize: '0.65rem', padding: '1px 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: isAdmin ? 'pointer' : 'default' }}>{e.title}</div>)}
+                <div style={{ fontSize: '0.88rem', fontWeight: day === todayStr() ? 700 : 400, color: i % 7 === 6 ? 'var(--danger)' : undefined }}>{Number(day.slice(8))}</div>
+                {on(day).map(e => <div key={e._id} className={`badge badge-${COLOR[e.type]}`} title={e.title} onClick={() => edit(e)} style={{ display: 'block', borderRadius: 4, marginTop: 2, fontSize: '0.82rem', padding: '1px 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: isAdmin ? 'pointer' : 'default' }}>{e.title}</div>)}
               </>}
             </div>
           ))}
@@ -73,7 +73,7 @@ export default function CalendarPage() {
         {!events.length ? <p style={{ color: 'var(--gray-500)', margin: 0 }}>Nothing planned.</p> : events.map(e => (
           <div key={e._id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
             <div><strong translate="no">{e.title}</strong> <span className={`badge badge-${COLOR[e.type]}`}>{e.type}</span>
-              <div style={{ fontSize: '0.8rem', color: 'var(--gray-500)' }}>{fmtDate(e.startDate)}{dateInput(e.endDate) !== dateInput(e.startDate) && ` to ${fmtDate(e.endDate)}`}{e.description && ` · ${e.description}`}</div></div>
+              <div style={{ fontSize: '0.92rem', color: 'var(--gray-500)' }}>{fmtDate(e.startDate)}{dateInput(e.endDate) !== dateInput(e.startDate) && ` to ${fmtDate(e.endDate)}`}{e.description && ` · ${e.description}`}</div></div>
             {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => edit(e)}>Edit</button>}
           </div>
         ))}
@@ -87,7 +87,7 @@ export default function CalendarPage() {
           <Field label="From" required type="date" value={form.startDate} onChange={v => setForm(f => ({ ...f, startDate: v }))} />
           <Field label="To" type="date" min={form.startDate} value={form.endDate} onChange={v => setForm(f => ({ ...f, endDate: v }))} hint="Leave blank for one day" />
           <Field label="Details" full value={form.description} onChange={v => setForm(f => ({ ...f, description: v }))} />
-          {!form._id && <label style={{ gridColumn: '1/-1', display: 'flex', gap: 8, fontSize: '0.875rem' }}><input type="checkbox" checked={form.notifyAll} onChange={e => setForm(f => ({ ...f, notifyAll: e.target.checked }))} /> Notify teachers, parents and students</label>}
+          {!form._id && <label style={{ gridColumn: '1/-1', display: 'flex', gap: 8, fontSize: '0.97rem' }}><input type="checkbox" checked={form.notifyAll} onChange={e => setForm(f => ({ ...f, notifyAll: e.target.checked }))} /> Notify teachers, parents and students</label>}
         </div>}
       </Modal>
     </div>

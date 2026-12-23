@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { homeworkAPI, classAPI } from '../../api';
 import { Card, PageLoader, EmptyState, Modal, SearchInput } from '../../components/common';
-import { todayStr } from '../../utils/helpers';
+import { todayStr, fmtDate } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function HomeworkPage() {
@@ -74,7 +74,7 @@ export default function HomeworkPage() {
                   <td translate="no">{hw.title}</td>
                   <td>{hw.classId?.name || '—'}{hw.section ? ` - ${hw.section}` : ''}</td>
                   <td>{hw.teacherName || '—'}</td>
-                  <td>{new Date(hw.dueDate).toLocaleDateString('en-IN')}</td>
+                  <td>{fmtDate(hw.dueDate)}</td>
                   <td><span className={`badge badge-${hw.status === 'active' ? 'success' : 'gray'}`}>{hw.status}</span></td>
                   <td>{hw.status === 'active' && <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(hw._id)}>Cancel</button>}</td>
                 </tr>
