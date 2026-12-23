@@ -152,7 +152,7 @@ export default function AddTeacherPage() {
           </div>
           <div>
             <p style={{ fontWeight:600, marginBottom:4 }}>Upload Teacher Photo</p>
-            <p style={{ fontSize: '0.92rem', color:'var(--gray-500)', marginBottom:8 }}>JPG, PNG or WebP. Max 2MB.</p>
+            <p style={{ fontSize: '0.92rem', color:'var(--gray-500)', marginBottom:8 }}>JPG, PNG or WebP. Large photos are made smaller for you.</p>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => photoRef.current.click()}>
               {withIcon(photoPreview ? '🔄 Change Photo' : '📤 Choose Photo')}
             </button>

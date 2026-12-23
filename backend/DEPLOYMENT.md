@@ -81,6 +81,7 @@ pm2 startup
 server {
     listen 80;
     server_name api.yourdomain.com;
+    client_max_body_size 12m;   # the default of 1m refuses PDF documents over 1 MB
 
     location / {
         proxy_pass http://localhost:5000;

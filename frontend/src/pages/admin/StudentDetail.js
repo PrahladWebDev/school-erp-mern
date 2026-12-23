@@ -96,7 +96,7 @@ export default function StudentDetail() {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) return toast.error('File must be under 5 MB');
+    if (!file.type.startsWith('image/') && file.size > 5 * 1024 * 1024) return toast.error('File must be under 5 MB');
     const fd = new FormData();
     fd.append('type', docType);
     fd.append('name', file.name);

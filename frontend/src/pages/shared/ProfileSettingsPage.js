@@ -181,7 +181,6 @@ export default function ProfileSettingsPage() {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) return toast.error('The photo must be under 2 MB');
     const fd = new FormData(); fd.append('photo', file);
     try { await authAPI.uploadAvatar(fd); toast.success('Photo updated'); dispatch(fetchMe()); }
     catch (err) { toast.error(err.response?.data?.message || 'The photo could not be uploaded'); }

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { shrinkForm } from '../utils/shrinkImage';
 import { viewedYear, forgetSession } from '../utils/session';
 
 export const API_BASE = process.env.REACT_APP_API_URL || '/api';
@@ -21,7 +22,8 @@ const api = axios.create({
 
 // ─── Request Interceptor ───────────────────────────────────────────────────────
 api.interceptors.request.use(
-  (config) => {
+  async (config) => {
+    if (config.data instanceof FormData) config.data = await shrinkForm(config.data); // large photos
     const token = localStorage.getItem('accessToken');
     if (token) config.headers.Authorization = `Bearer ${token}`;
 
@@ -50,6 +52,11 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+
+    // Nginx refuses a large file without the headers a browser needs, so it looks like a lost connection
+    if (!error.response && originalRequest?.data instanceof FormData) {
+      error.response = { data: { message: 'The file could not be sent. It may be too large, or the internet is off.' } };
+    }
 
     // PDF requests get their error message as a blob; read it back
     if (error.response?.data instanceof Blob) {

@@ -90,7 +90,6 @@ export default function SchoolSettingsPage() {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) return toast.error('The logo must be under 2 MB');
     const fd = new FormData(); fd.append('logo', file);
     setSaving(true);
     try { await schoolAPI.uploadLogo(fd); toast.success('Logo updated'); dispatch(fetchMe()); }
