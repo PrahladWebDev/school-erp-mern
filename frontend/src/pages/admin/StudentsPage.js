@@ -1,11 +1,14 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchStudents } from '../../store/slices/studentSlice';
 import { fetchClasses } from '../../store/slices/classSlice';
 import { studentAPI } from '../../api';
 import { SearchInput, Pagination, PageLoader, EmptyState, Avatar, ConfirmDialog, Modal } from '../../components/common';
+import { downloadCsv, todayStr, nameOf, dateInput } from '../../utils/helpers';
 import toast from 'react-hot-toast';
+
+const cleanParams = (filters) => Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
 
 export default function StudentsPage() {
   const dispatch = useDispatch();
@@ -14,20 +17,39 @@ export default function StudentsPage() {
   const { list: classes } = useSelector(s => s.classes);
   const { school } = useSelector(s => s.auth);
 
-  const [filters, setFilters] = useState({ search:'', classId:'', section:'', status:'active', gender:'', page:1, limit:20 });
+  const [searchParams] = useSearchParams(); // ?classId= from the Classes page
+  const [filters, setFilters] = useState({ search:'', classId: searchParams.get('classId') || '', section:'', status:'active', gender:'', page:1, limit:20 });
   const [deleteId, setDeleteId] = useState(null);
   const [statsModal, setStatsModal] = useState(false);
   const [stats, setStats] = useState(null);
   const [statsLoading, setStatsLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(() => {
-    const params = {};
-    Object.entries(filters).forEach(([k,v]) => { if (v) params[k] = v; });
-    dispatch(fetchStudents(params));
+    dispatch(fetchStudents(cleanParams(filters)));
   }, [dispatch, filters]);
 
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { dispatch(fetchClasses({})); }, [dispatch]);
+  // Short wait while typing, so each key press does not call the server
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
+  useEffect(() => { if (school?.currentAcademicYear) dispatch(fetchClasses({ academicYear: school.currentAcademicYear })); }, [dispatch, school?.currentAcademicYear]);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const params = { ...cleanParams(filters), limit: 500 };
+      const rows = [];
+      for (let page = 1, pages = 1; page <= pages; page++) {
+        const { data } = await studentAPI.getAll({ ...params, page });
+        pages = data.data.pagination.pages;
+        rows.push(...data.data.students);
+      }
+      downloadCsv(`students-${todayStr()}.csv`, [
+        ['Admission No', 'Roll No', 'Name', 'Class', 'Section', 'Gender', 'Date of Birth', 'Category', 'Parent', 'Parent Mobile', 'Status'],
+        ...rows.map(s => [s.admissionNumber, s.rollNumber, nameOf(s), s.class?.name, s.section, s.gender, dateInput(s.dateOfBirth), s.category, s.guardians?.[0]?.name, s.guardians?.[0]?.mobile, s.status])
+      ]);
+    } catch { toast.error('Export failed'); }
+    finally { setExporting(false); }
+  };
 
   const handleDelete = async () => {
     try {
@@ -55,11 +77,12 @@ export default function StudentsPage() {
       <div className="page-header">
         <div className="page-header-left">
           <h1>Students</h1>
-          <p>{pagination?.total || 0} students registered</p>
+          <p>{pagination?.total || 0} students match these filters</p>
         </div>
         <div className="page-header-actions">
           <button className="btn btn-outline" onClick={openStats}>📊 Stats</button>
-          <button className="btn btn-outline" onClick={() => navigate('/admin/students/promote')}>🎓 Promote Students</button>
+          <button className="btn btn-outline" onClick={exportCsv} disabled={exporting}>{exporting ? 'Exporting...' : '⬇ Export'}</button>
+          <button className="btn btn-outline" onClick={() => navigate('/admin/students/import')}>⬆ Import CSV</button>
           <button className="btn btn-primary" onClick={() => navigate('/admin/students/add')}>+ Admit Student</button>
         </div>
       </div>
@@ -74,13 +97,15 @@ export default function StudentsPage() {
           </select>
           <select className="form-select" style={{ width:120 }} value={filters.section} onChange={e => setFilter('section', e.target.value)}>
             <option value="">All Sections</option>
-            {['A','B','C','D'].map(s => <option key={s} value={s}>Section {s}</option>)}
+            {(classes.find(c => c._id === filters.classId)?.sections || [...new Set(classes.flatMap(c => c.sections || []))].sort()).map(s => <option key={s} value={s}>Section {s}</option>)}
           </select>
           <select className="form-select" style={{ width:130 }} value={filters.status} onChange={e => setFilter('status', e.target.value)}>
-            <option value="">All Status</option>
+            <option value="all">All Status</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
             <option value="transferred">Transferred</option>
+            <option value="graduated">Passed Out</option>
+            <option value="dropout">Dropout</option>
           </select>
           <select className="form-select" style={{ width:120 }} value={filters.gender} onChange={e => setFilter('gender', e.target.value)}>
             <option value="">All Gender</option>
@@ -127,7 +152,8 @@ export default function StudentsPage() {
                         <td>
                           <div style={{ display:'flex', gap:6 }}>
                             <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/students/${s._id}`)}>View</button>
-                            <button className="btn btn-ghost btn-sm" style={{ color:'var(--danger)' }} onClick={() => setDeleteId(s._id)}>Remove</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/students/${s._id}/edit`)}>Edit</button>
+                            {s.status === 'active' && <button className="btn btn-ghost btn-sm" style={{ color:'var(--danger)' }} onClick={() => setDeleteId(s._id)}>Deactivate</button>}
                           </div>
                         </td>
                       </tr>
@@ -143,7 +169,7 @@ export default function StudentsPage() {
 
       <ConfirmDialog
         isOpen={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={handleDelete}
-        title="Deactivate Student" message="Are you sure you want to deactivate this student? This can be reversed later."
+        title="Deactivate Student" message="The student's login will stop working. You can make the student active again from the profile page."
         confirmLabel="Deactivate" danger
       />
 

@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { nextSeq, maxSuffix, yy } = require('../../utils/counter');
 
 const documentSchema = new mongoose.Schema({
   name: { type: String, required: true },
@@ -146,7 +147,14 @@ const studentSchema = new mongoose.Schema({
     date: { type: Date },
     toSchool: { type: String },
     reason: { type: String },
-    tcNumber: { type: String }
+    tcNumber: { type: String },
+    conduct: { type: String }
+  },
+
+  // Transport
+  transport: {
+    routeId: { type: mongoose.Schema.Types.ObjectId, ref: 'TransportRoute' },
+    stopName: { type: String }
   },
 
   // Scholarship
@@ -180,31 +188,34 @@ studentSchema.virtual('age').get(function () {
 });
 
 // Indexes
-studentSchema.index({ admissionNumber: 1 });
+studentSchema.index({ 'guardians.userId': 1 });
+studentSchema.index({ 'transport.routeId': 1 });
 studentSchema.index({ class: 1, section: 1, academicYear: 1 });
 studentSchema.index({ status: 1 });
 studentSchema.index({ firstName: 'text', lastName: 'text', admissionNumber: 'text' });
 
-// Auto-generate admission number
+// Auto-generate admission number (atomic, never re-used)
 studentSchema.pre('save', async function (next) {
   if (!this.admissionNumber) {
-    const year = new Date().getFullYear().toString().slice(-2);
-    const count = await this.constructor.countDocuments();
-    this.admissionNumber = `ADM${year}${String(count + 1).padStart(4, '0')}`;
+    const Model = this.constructor;
+    const prefix = `ADM${yy()}`;
+    const seq = await nextSeq(Model.db, `admission-${yy()}`, async () =>
+      maxSuffix(await Model.distinct('admissionNumber', { admissionNumber: new RegExp(`^${prefix}`) }), prefix));
+    this.admissionNumber = `${prefix}${String(seq).padStart(4, '0')}`;
   }
   next();
 });
 
-// Auto-assign roll number within the same class/section/academic year when left blank
+// Next free roll number in the class/section when left blank
+studentSchema.statics.nextRollNumber = async function (classId, section, academicYear) {
+  const rolls = await this.distinct('rollNumber', {
+    class: classId, section: section || { $in: [null, ''] }, academicYear, status: 'active'
+  });
+  return rolls.reduce((m, r) => Math.max(m, parseInt(r, 10) || 0), 0) + 1;
+};
 studentSchema.pre('save', async function (next) {
   if (!this.rollNumber && this.class && this.academicYear) {
-    const count = await this.constructor.countDocuments({
-      class: this.class,
-      section: this.section,
-      academicYear: this.academicYear,
-      _id: { $ne: this._id }
-    });
-    this.rollNumber = String(count + 1);
+    this.rollNumber = String(await this.constructor.nextRollNumber(this.class, this.section, this.academicYear));
   }
   next();
 });

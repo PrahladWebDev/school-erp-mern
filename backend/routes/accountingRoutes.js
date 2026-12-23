@@ -9,5 +9,7 @@ router.use(protect, restrictTo('super_admin', 'school_admin'), schoolBoundary);
 router.get('/summary', ctrl.getFinancialSummary);
 router.get('/expenses', ctrl.getAllExpenses);
 router.post('/expenses', ctrl.createExpense);
+router.put('/expenses/:id', ctrl.updateExpense);
+router.delete('/expenses/:id', ctrl.deleteExpense);
 
 module.exports = router;

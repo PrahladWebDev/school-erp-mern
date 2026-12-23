@@ -15,7 +15,7 @@ const notificationSchema = new mongoose.Schema({
     type: String,
     enum: [
       'notice', 'homework', 'leave', 'fees', 'exam',
-      'attendance', 'timetable', 'scholarship', 'general'
+      'attendance', 'timetable', 'scholarship', 'admission', 'library', 'general'
     ],
     default: 'general'
   },

@@ -1,7 +1,8 @@
-import React, { useRef, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { teacherAPI } from '../../api';
-import { Card, Modal } from '../../components/common';
+import { Card, Modal, PageLoader } from '../../components/common';
+import { todayStr, dateInput, errMsg } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 // Field component defined OUTSIDE of AddTeacherPage so it's stable across renders
@@ -27,8 +28,11 @@ const AddressField = ({ label, fieldKey, value, onChange }) => (
   </div>
 );
 
+// With an :id in the address this edits that teacher instead of adding one
 export default function AddTeacherPage() {
   const navigate = useNavigate();
+  const { id } = useParams();
+  const [loading, setLoading] = useState(!!id);
   const [saving, setSaving] = useState(false);
   const [credsModal, setCredsModal] = useState(null);
   const [photoFile, setPhotoFile] = useState(null);
@@ -38,11 +42,32 @@ export default function AddTeacherPage() {
     firstName: '', lastName: '', gender: '', dateOfBirth: '',
     mobile: '', email: '', aadharNumber: '',
     employeeId: '', designation: 'teacher', department: '',
-    joiningDate: new Date().toISOString().split('T')[0],
+    joiningDate: todayStr(), bloodGroup: '',
     qualification: '', experience: '', basicSalary: '',
     subjects: '', status: 'active', employmentType: 'permanent',
-    address: { line1: '', village: '', district: '', state: 'Maharashtra', pincode: '' }
+    address: { line1: '', village: '', district: '', state: '', pincode: '' },
+    bankDetails: { accountHolderName: '', bankName: '', accountNumber: '', ifscCode: '' }
   });
+
+  useEffect(() => {
+    if (!id) return;
+    teacherAPI.getById(id).then(({ data }) => {
+      const t = data.data.teacher;
+      setPhotoPreview(t.photo?.url || null);
+      setForm(f => {
+        const next = { ...f };
+        Object.keys(f).forEach(k => { if (typeof f[k] === 'string' && t[k] !== undefined && t[k] !== null) next[k] = t[k]; });
+        return {
+          ...next, dateOfBirth: dateInput(t.dateOfBirth), joiningDate: dateInput(t.joiningDate), subjects: (t.subjects || []).join(', '),
+          address: { ...f.address, ...t.address }, bankDetails: { ...f.bankDetails, ...t.bankDetails }
+        };
+      });
+    }).catch(err => { toast.error(errMsg(err, 'Failed to load teacher')); navigate('/admin/teachers'); }).finally(() => setLoading(false));
+  }, [id, navigate]);
+
+  const handleBankChange = useCallback((key, value) => {
+    setForm(f => ({ ...f, bankDetails: { ...f.bankDetails, [key]: value } }));
+  }, []);
 
   const handleFieldChange = useCallback((key, value) => {
     setForm(f => ({ ...f, [key]: value }));
@@ -66,12 +91,13 @@ export default function AddTeacherPage() {
     setSaving(true);
     try {
       const payload = { ...form };
-      if (form.subjects) payload.subjects = form.subjects.split(',').map(s => s.trim()).filter(Boolean);
-      if (form.basicSalary) payload.basicSalary = parseFloat(form.basicSalary);
-      if (form.experience) payload.experience = parseInt(form.experience);
-      Object.keys(payload).forEach(k => payload[k] === '' && delete payload[k]);
+      payload.subjects = form.subjects.split(',').map(s => s.trim()).filter(Boolean);
+      payload.basicSalary = parseFloat(form.basicSalary) || 0;
+      payload.experience = parseInt(form.experience) || 0;
+      if (id) { delete payload.employeeId; if (!payload.dateOfBirth) delete payload.dateOfBirth; if (!payload.email) delete payload.email; }
+      else Object.keys(payload).forEach(k => payload[k] === '' && delete payload[k]);
 
-      const { data } = await teacherAPI.create(payload);
+      const { data } = id ? await teacherAPI.update(id, payload) : await teacherAPI.create(payload);
       const teacher = data.data.teacher;
 
       if (photoFile) {
@@ -79,11 +105,11 @@ export default function AddTeacherPage() {
           const fd = new FormData();
           fd.append('photo', photoFile);
           await teacherAPI.uploadPhoto(teacher._id, fd);
-        } catch { toast.error('Teacher created but photo upload failed'); }
+        } catch { toast.error('Saved, but the photo upload failed'); }
       }
 
-      toast.success('Teacher added successfully!');
-      if (form.email) {
+      toast.success(id ? 'Teacher updated' : 'Teacher added successfully!');
+      if (!id && form.email) {
         setCredsModal({
           name: `${form.firstName} ${form.lastName || ''}`.trim(),
           email: form.email,
@@ -92,18 +118,20 @@ export default function AddTeacherPage() {
       } else {
         navigate('/admin/teachers');
       }
-    } catch (err) { toast.error(err.response?.data?.message || 'Failed to add teacher'); }
+    } catch (err) { toast.error(errMsg(err, 'Failed to save teacher')); }
     finally { setSaving(false); }
   };
+
+  if (loading) return <PageLoader />;
 
   return (
     <div>
       <div className="page-header">
-        <div className="page-header-left"><h1>Add Teacher</h1></div>
+        <div className="page-header-left"><h1>{id ? 'Edit Teacher' : 'Add Teacher'}</h1></div>
         <div style={{ display: 'flex', gap: 12 }}>
           <button className="btn btn-ghost" onClick={() => navigate(-1)}>Cancel</button>
           <button className="btn btn-primary" onClick={handleSubmit} disabled={saving}>
-            {saving ? 'Adding...' : 'Add Teacher'}
+            {saving ? 'Saving...' : id ? 'Save Changes' : 'Add Teacher'}
           </button>
         </div>
       </div>
@@ -173,7 +201,11 @@ export default function AddTeacherPage() {
       {/* Professional */}
       <Card title="Professional Details" className="mt-4">
         <div className="form-grid">
-          <Field label="Employee ID" fieldKey="employeeId" value={form.employeeId} onChange={handleFieldChange} placeholder="Auto-generated if blank" />
+          {id && <Field label="Status" fieldKey="status" value={form.status} onChange={handleFieldChange} options={[
+            { value: 'active', label: 'Active' }, { value: 'on_leave', label: 'On Leave' }, { value: 'inactive', label: 'Inactive' },
+            { value: 'resigned', label: 'Resigned' }, { value: 'terminated', label: 'Terminated' },
+          ]} />}
+          {!id && <Field label="Employee ID" fieldKey="employeeId" value={form.employeeId} onChange={handleFieldChange} placeholder="Auto-generated if blank" />}
           <Field label="Designation" fieldKey="designation" value={form.designation} onChange={handleFieldChange} required options={[
             { value: 'principal', label: 'Principal' },
             { value: 'vice_principal', label: 'Vice Principal' },
@@ -199,6 +231,14 @@ export default function AddTeacherPage() {
             <input className="form-input" value={form.subjects} placeholder="Comma-separated e.g. Mathematics, Science"
               onChange={e => handleFieldChange('subjects', e.target.value)} />
           </div>
+        </div>
+      </Card>
+
+      <Card title="Bank Details (for payroll)" className="mt-4">
+        <div className="form-grid">
+          {[['accountHolderName', 'Account Holder'], ['bankName', 'Bank'], ['accountNumber', 'Account Number'], ['ifscCode', 'IFSC Code']].map(([k, l]) => (
+            <Field key={k} label={l} fieldKey={k} value={form.bankDetails[k]} onChange={handleBankChange} />
+          ))}
         </div>
       </Card>
 

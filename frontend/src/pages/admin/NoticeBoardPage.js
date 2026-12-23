@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { noticeAPI } from '../../api';
 import { Card, PageLoader, EmptyState, Modal, ConfirmDialog } from '../../components/common';
+import { todayStr } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function NoticeBoardPage() {
@@ -11,7 +12,7 @@ export default function NoticeBoardPage() {
   const [modal, setModal] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ title: '', content: '', category: 'general', targetAudience: 'all', publishDate: new Date().toISOString().split('T')[0] });
+  const [form, setForm] = useState({ title: '', content: '', category: 'general', targetAudience: 'all', publishDate: todayStr() });
 
   const load = async () => {
     setLoading(true);
@@ -31,7 +32,7 @@ export default function NoticeBoardPage() {
       await noticeAPI.create(form);
       toast.success('Notice published!');
       setModal(false);
-      setForm({ title: '', content: '', category: 'general', targetAudience: 'all', publishDate: new Date().toISOString().split('T')[0] });
+      setForm({ title: '', content: '', category: 'general', targetAudience: 'all', publishDate: todayStr() });
       load();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
     finally { setSaving(false); }

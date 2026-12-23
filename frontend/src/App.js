@@ -11,6 +11,8 @@ import LandingPage from './pages/public/LandingPage';
 // Auth Pages
 import LoginPage from './pages/auth/LoginPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
+import ResetPasswordPage from './pages/auth/ResetPasswordPage';
+import ApplyPage from './pages/public/ApplyPage';
 
 // Layout
 import AppLayout from './components/layout/AppLayout';
@@ -46,6 +48,13 @@ import LeavesPage from './pages/admin/LeavesPage';
 import AccountingPage from './pages/admin/AccountingPage';
 import ScholarshipsPage from './pages/admin/ScholarshipsPage';
 import SchoolSettingsPage from './pages/admin/SchoolSettingsPage';
+import ImportStudentsPage from './pages/admin/ImportStudentsPage';
+import AdmissionsPage from './pages/admin/AdmissionsPage';
+import StaffAttendancePage from './pages/admin/StaffAttendancePage';
+import PayrollPage from './pages/admin/PayrollPage';
+import LibraryPage from './pages/admin/LibraryPage';
+import TransportPage from './pages/admin/TransportPage';
+import ActivityLogPage from './pages/admin/ActivityLogPage';
 
 // Teacher Pages
 import TeacherDashboard from './pages/teacher/TeacherDashboard';
@@ -53,26 +62,23 @@ import TeacherAttendancePage from './pages/teacher/TeacherAttendancePage';
 import TeacherHomeworkPage from './pages/teacher/TeacherHomeworkPage';
 import TeacherExamPage from './pages/teacher/TeacherExamPage';
 import TeacherTimetablePage from './pages/teacher/TeacherTimetablePage';
-import TeacherResultsPage from './pages/teacher/TeacherResultsPage';
 
 // Parent Pages
 import ParentDashboard from './pages/parent/ParentDashboard';
 import ParentAttendancePage from './pages/parent/ParentAttendancePage';
-import ParentFeesPage from './pages/parent/ParentFeesPage';
-import ParentResultsPage from './pages/parent/ParentResultsPage';
 import ParentHomeworkPage from './pages/parent/ParentHomeworkPage';
 
 // Student Pages
 import StudentDashboard from './pages/student/StudentDashboard';
 import StudentAttendancePage from './pages/student/StudentAttendancePage';
-import StudentFeesPage from './pages/student/StudentFeesPage';
-import StudentResultsPage from './pages/student/StudentResultsPage';
-import StudentTimetablePage from './pages/student/StudentTimetablePage';
-import StudentLeavePage from './pages/student/StudentLeavePage';
 import StudentHomeworkPage from './pages/student/StudentHomeworkPage';
 
 // Shared
 import NoticesPage from './pages/shared/NoticesPage';
+import CalendarPage from './pages/shared/CalendarPage';
+import {
+  FamilyFeesPage, FamilyResultsPage, FamilyTimetablePage, FamilyLeavePage, FamilyServicesPage
+} from './pages/shared/FamilyViews';
 import NotificationsPage from './pages/shared/NotificationsPage';
 import ProfileSettingsPage from './pages/shared/ProfileSettingsPage';
 import NotFoundPage from './pages/shared/NotFoundPage';
@@ -145,6 +151,8 @@ export default function App() {
         {/* Public */}
         <Route path="/login"           element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+        <Route path="/apply/:code"    element={<ApplyPage />} />
 
         {/* Root: landing page for guests, dashboard redirect once signed in */}
         <Route path="/" element={<RootRoute />} />
@@ -166,13 +174,24 @@ export default function App() {
           <Route path="students/add"      element={<AddStudentPage />} />
           <Route path="students/promote"  element={<StudentPromotionPage />} />
           <Route path="students/id-cards" element={<IDCardPage />} />
+          <Route path="students/import"   element={<ImportStudentsPage />} />
           <Route path="students/:id"      element={<StudentDetail />} />
+          <Route path="students/:id/edit" element={<AddStudentPage />} />
+          <Route path="admissions"   element={<AdmissionsPage />} />
+          <Route path="calendar"     element={<CalendarPage />} />
+          <Route path="staff-attendance" element={<StaffAttendancePage />} />
+          <Route path="payroll"      element={<PayrollPage />} />
+          <Route path="library"      element={<LibraryPage />} />
+          <Route path="transport"    element={<TransportPage />} />
+          <Route path="activity"     element={<ActivityLogPage />} />
           <Route path="teachers"     element={<TeachersPage />} />
           <Route path="teachers/add" element={<AddTeacherPage />} />
+          <Route path="teachers/:id/edit" element={<AddTeacherPage />} />
           <Route path="classes"      element={<ClassesPage />} />
           <Route path="attendance"   element={<AttendancePage />} />
           <Route path="attendance/report" element={<AttendanceReportPage />} />
           <Route path="fees"         element={<FeesPage />} />
+          <Route path="fees/collect" element={<FeeCollectionPage />} />
           <Route path="fees/collect/:studentId" element={<FeeCollectionPage />} />
           <Route path="exams"        element={<ExamsPage />} />
           <Route path="exams/:id/marks" element={<ExamMarksPage />} />
@@ -195,7 +214,9 @@ export default function App() {
           <Route path="homework"      element={<TeacherHomeworkPage />} />
           <Route path="timetable"     element={<TeacherTimetablePage />} />
           <Route path="exams"         element={<TeacherExamPage />} />
-          <Route path="results"       element={<TeacherResultsPage />} />
+          <Route path="exams/:id/marks" element={<ExamMarksPage />} />
+          <Route path="calendar"      element={<CalendarPage />} />
+          <Route path="results"       element={<ResultsPage />} />
           <Route path="notices"       element={<NoticesPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="leaves"        element={<LeavesPage />} />
@@ -206,8 +227,12 @@ export default function App() {
         <Route path="/parent" element={<ProtectedRoute roles={['parent']}><AppLayout /></ProtectedRoute>}>
           <Route path="dashboard"     element={<ParentDashboard />} />
           <Route path="attendance"    element={<ParentAttendancePage />} />
-          <Route path="fees"          element={<ParentFeesPage />} />
-          <Route path="results"       element={<ParentResultsPage />} />
+          <Route path="fees"          element={<FamilyFeesPage />} />
+          <Route path="results"       element={<FamilyResultsPage />} />
+          <Route path="timetable"     element={<FamilyTimetablePage />} />
+          <Route path="leaves"        element={<FamilyLeavePage />} />
+          <Route path="services"      element={<FamilyServicesPage />} />
+          <Route path="calendar"      element={<CalendarPage />} />
           <Route path="homework"      element={<ParentHomeworkPage />} />
           <Route path="notices"       element={<NoticesPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
@@ -218,11 +243,13 @@ export default function App() {
         <Route path="/student" element={<ProtectedRoute roles={['student']}><AppLayout /></ProtectedRoute>}>
           <Route path="dashboard"     element={<StudentDashboard />} />
           <Route path="attendance"    element={<StudentAttendancePage />} />
-          <Route path="fees"          element={<StudentFeesPage />} />
-          <Route path="results"       element={<StudentResultsPage />} />
-          <Route path="timetable"     element={<StudentTimetablePage />} />
+          <Route path="fees"          element={<FamilyFeesPage />} />
+          <Route path="results"       element={<FamilyResultsPage />} />
+          <Route path="services"      element={<FamilyServicesPage />} />
+          <Route path="calendar"      element={<CalendarPage />} />
+          <Route path="timetable"     element={<FamilyTimetablePage />} />
           <Route path="homework"      element={<StudentHomeworkPage />} />
-          <Route path="leaves"        element={<StudentLeavePage />} />
+          <Route path="leaves"        element={<FamilyLeavePage />} />
           <Route path="notices"       element={<NoticesPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="profile"       element={<ProfileSettingsPage />} />

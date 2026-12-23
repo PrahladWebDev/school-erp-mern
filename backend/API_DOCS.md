@@ -419,3 +419,33 @@ Response includes:
 | `teacher` | Class/attendance/homework/exam |
 | `parent` | View own children's data |
 | `student` | View own data |
+
+---
+
+## Added Modules
+
+Students and parents can read only their own records on every endpoint.
+
+| Endpoint | Who | Use |
+|---|---|---|
+| `POST /students/import` | Admin | Up to 25 rows a call |
+| `PATCH /students/:id/status` | Admin | active, inactive, graduated, dropout |
+| `POST /students/:id/transfer` | Admin | Issue TC. 409 when dues are pending unless `ignoreDues` |
+| `GET /students/:id/certificate?type=` | Admin | bonafide, character, tc (PDF) |
+| `POST /fees/assign` | Admin | `studentId`, or `classId` with optional `section` |
+| `POST /fees/collect` | Admin | Several fees on one receipt |
+| `POST /fees/receipt/:no/cancel` | Admin | Cancel with a reason |
+| `PATCH /fees/:id/concession` | Admin | Discount on one fee |
+| `GET /fees/defaulters`, `GET /fees/day-book?from&to`, `POST /fees/reminders` | Admin | |
+| `GET/POST /attendance/teacher` | Admin | Staff attendance |
+| `POST /teachers/payroll/run` | Admin | `{ month, deductAbsence }` |
+| `POST /teachers/:id/salary/:recordId/pay` | Admin | Also records the expense |
+| `GET /teachers/:id/salary/:recordId/payslip` | Admin, own teacher | PDF |
+| `GET /exams/:id/marks` | Staff | Marks sheet with `editableSubjects` |
+| `POST /exams/:id/publish` | Admin | `{ publish: false }` hides results |
+| `POST /classes/rollover` | Admin | `{ fromYear, toYear }` |
+| `/enquiries`, `/calendar`, `/library/books`, `/library/issues`, `/transport` | Admin | CRUD |
+| `GET /schools/activity-log` | Admin | Audit log |
+| `GET /public/schools/:code`, `POST /public/schools/:code/apply` | Public | Online admission form |
+
+`GET /classes` returns the current session by default. Use `?academicYear=all` for every year.

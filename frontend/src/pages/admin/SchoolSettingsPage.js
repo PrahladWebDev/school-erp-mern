@@ -2,8 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { schoolAPI, authAPI } from '../../api';
 import { Card, PageLoader } from '../../components/common';
+import { Field } from '../../components/common/forms';
+import { nextYear } from '../../utils/helpers';
 import { fetchMe } from '../../store/slices/authSlice';
 import toast from 'react-hot-toast';
+
+const thisSession = () => {
+  const d = new Date();
+  const y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${y}-${y + 1}`;
+};
 
 export default function SchoolSettingsPage() {
   const { school } = useSelector(s => s.auth);
@@ -22,6 +30,12 @@ export default function SchoolSettingsPage() {
           name: s.name || '', shortName: s.shortName || '', type: s.type || 'primary',
           board: s.board || 'State Board', medium: s.medium || 'Hindi',
           phone: s.phone || '', email: s.email || '', website: s.website || '',
+          currentAcademicYear: s.currentAcademicYear || '', academicStartMonth: String(s.academicStartMonth || 4),
+          principalName: s.principalName || '', affiliationNumber: s.affiliationNumber || '', udiseCode: s.udiseCode || '',
+          onlineAdmissionsOpen: s.onlineAdmissionsOpen ? 'yes' : 'no',
+          libraryLoanDays: s.libraryLoanDays ?? 14, libraryFinePerDay: s.libraryFinePerDay ?? 2,
+          'fee.dueDay': s.feeSettings?.dueDay ?? 10, 'fee.lateFeeType': s.feeSettings?.lateFeeType || 'none',
+          'fee.lateFeeAmount': s.feeSettings?.lateFeeAmount ?? 0, 'fee.lateFeeMax': s.feeSettings?.lateFeeMax ?? 0, 'fee.graceDays': s.feeSettings?.graceDays ?? 0,
           primaryColor: s.primaryColor || '#1a56db',
           'address.line1': s.address?.line1 || '', 'address.village': s.address?.village || '',
           'address.district': s.address?.district || '', 'address.state': s.address?.state || '',
@@ -35,8 +49,15 @@ export default function SchoolSettingsPage() {
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }));
 
   const handleSave = async () => {
+    if (form.currentAcademicYear !== school?.currentAcademicYear &&
+      !window.confirm(`Switch the whole school from ${school?.currentAcademicYear} to ${form.currentAcademicYear}? Copy the classes and promote students as well.`)) return;
     setSaving(true);
     const payload = { ...form };
+    payload.onlineAdmissionsOpen = form.onlineAdmissionsOpen === 'yes';
+    payload.academicStartMonth = Number(form.academicStartMonth);
+    payload.feeSettings = Object.fromEntries(['dueDay', 'lateFeeType', 'lateFeeAmount', 'lateFeeMax', 'graceDays']
+      .map(k => [k, k === 'lateFeeType' ? form[`fee.${k}`] : Number(form[`fee.${k}`]) || (k === 'dueDay' ? 10 : 0)]));
+    Object.keys(payload).filter(k => k.startsWith('fee.')).forEach(k => delete payload[k]);
     // Reconstruct nested address
     payload.address = {
       line1: form['address.line1'], village: form['address.village'],
@@ -65,16 +86,10 @@ export default function SchoolSettingsPage() {
 
   if (loading) return <PageLoader />;
 
-  const F = ({ label, k, type = 'text', options, col }) => (
-    <div className="form-group" style={col ? { gridColumn: col } : {}}>
-      <label className="form-label">{label}</label>
-      {options
-        ? <select className="form-select" value={form[k] || ''} onChange={e => set(k, e.target.value)}>
-          {options.map(o => <option key={o.value || o} value={o.value || o}>{o.label || o}</option>)}
-        </select>
-        : <input className="form-input" type={type} value={form[k] || ''} onChange={e => set(k, e.target.value)} />
-      }
-    </div>
+  // A function call, not a <Component/>: a component made here is new on every
+  // key press, which made each field lose focus after one letter
+  const F = ({ label, k, type = 'text', options, col, hint, ...rest }) => (
+    <Field key={k} label={label} type={type} options={options} full={!!col} hint={hint} value={form[k]} onChange={v => set(k, v)} {...rest} />
   );
 
   return (
@@ -86,24 +101,47 @@ export default function SchoolSettingsPage() {
 
       <Card title="Basic Information">
         <div className="form-grid">
-          <F label="School Name" k="name" col="1/-1" />
-          <F label="Short Name" k="shortName" />
-          <F label="Type" k="type" options={[{value:'primary',label:'Primary'},{value:'secondary',label:'Secondary'},{value:'higher_secondary',label:'Higher Secondary'},{value:'coaching',label:'Coaching'},{value:'college',label:'College'},{value:'other',label:'Other'}]} />
-          <F label="Board" k="board" options={['CBSE','ICSE','State Board','IB','NIOS','Other']} />
-          <F label="Medium" k="medium" />
-          <F label="Phone" k="phone" />
-          <F label="Email" k="email" type="email" />
-          <F label="Website" k="website" col="1/-1" />
+          {F({ label: 'School Name', k: 'name', col: '1/-1' })}
+          {F({ label: 'Short Name', k: 'shortName' })}
+          {F({ label: 'Type', k: 'type', options: [{value:'primary',label:'Primary'},{value:'secondary',label:'Secondary'},{value:'higher_secondary',label:'Higher Secondary'},{value:'coaching',label:'Coaching'},{value:'college',label:'College'},{value:'other',label:'Other'}] })}
+          {F({ label: 'Board', k: 'board', options: ['CBSE','ICSE','State Board','IB','NIOS','Other'] })}
+          {F({ label: 'Medium', k: 'medium' })}
+          {F({ label: 'Phone', k: 'phone' })}
+          {F({ label: 'Email', k: 'email', type: 'email' })}
+          {F({ label: 'Website', k: 'website', col: '1/-1' })}
+        </div>
+      </Card>
+
+      <Card title="Academic Session" className="mt-4">
+        <div className="form-grid">
+          {F({ label: 'Current academic year', k: 'currentAcademicYear', options: [...new Set([school?.currentAcademicYear, nextYear(school?.currentAcademicYear), form.currentAcademicYear, thisSession()])].filter(Boolean).sort(), hint: 'New admissions, fees and exams use this year' })}
+          {F({ label: 'Session starts in', k: 'academicStartMonth', options: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, i) => ({ value: String(i + 1), label: m })) })}
+          {F({ label: 'Online admission form', k: 'onlineAdmissionsOpen', options: [{ value: 'no', label: 'Closed' }, { value: 'yes', label: 'Open' }], hint: `Link: ${window.location.origin}/apply/${school?.schoolCode}` })}
+          {F({ label: 'Principal (printed on certificates)', k: 'principalName' })}
+          {F({ label: 'Affiliation number', k: 'affiliationNumber' })}
+          {F({ label: 'UDISE code', k: 'udiseCode' })}
+        </div>
+      </Card>
+
+      <Card title="Fees & Library" className="mt-4">
+        <div className="form-grid">
+          {F({ label: 'Instalments fall due on day', k: 'fee.dueDay', type: 'number', min: 1, max: 28 })}
+          {F({ label: 'Late fee', k: 'fee.lateFeeType', options: [{ value: 'none', label: 'No late fee' }, { value: 'flat', label: 'Fixed amount' }, { value: 'per_day', label: 'Amount per day' }] })}
+          {form['fee.lateFeeType'] !== 'none' && F({ label: 'Late fee amount (₹)', k: 'fee.lateFeeAmount', type: 'number', min: 0 })}
+          {form['fee.lateFeeType'] !== 'none' && F({ label: 'Grace days', k: 'fee.graceDays', type: 'number', min: 0 })}
+          {form['fee.lateFeeType'] === 'per_day' && F({ label: 'Maximum late fee per instalment (₹)', k: 'fee.lateFeeMax', type: 'number', min: 0, hint: '0 = no limit' })}
+          {F({ label: 'Library loan days', k: 'libraryLoanDays', type: 'number', min: 1 })}
+          {F({ label: 'Library fine per day (₹)', k: 'libraryFinePerDay', type: 'number', min: 0 })}
         </div>
       </Card>
 
       <Card title="Address" className="mt-4">
         <div className="form-grid">
-          <F label="Address Line 1" k="address.line1" col="1/-1" />
-          <F label="Village" k="address.village" />
-          <F label="District" k="address.district" />
-          <F label="State" k="address.state" />
-          <F label="Pincode" k="address.pincode" />
+          {F({ label: 'Address Line 1', k: 'address.line1', col: '1/-1' })}
+          {F({ label: 'Village', k: 'address.village' })}
+          {F({ label: 'District', k: 'address.district' })}
+          {F({ label: 'State', k: 'address.state' })}
+          {F({ label: 'Pincode', k: 'address.pincode' })}
         </div>
       </Card>
 

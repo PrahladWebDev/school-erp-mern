@@ -10,7 +10,7 @@ export default function CreateSchool() {
   const [form, setForm] = useState({
     name:'', type:'primary', board:'State Board', medium:'Hindi',
     email:'', phone:'',
-    address:{ line1:'', village:'', taluka:'', district:'', state:'Maharashtra', pincode:'' },
+    address:{ line1:'', village:'', taluka:'', district:'', state:'', pincode:'' },
     adminName:'', adminEmail:'', adminMobile:'', adminPassword:'', subscriptionPlan:'basic',
     location:{ lat:'', lng:'' },
     logo:{ url:'' }

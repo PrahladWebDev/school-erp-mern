@@ -12,22 +12,26 @@ export const NOTIFICATION_TYPE_META = {
   attendance:  { icon: '✅', label: 'Attendance',  color: 'danger' },
   timetable:   { icon: '📅', label: 'Timetable',   color: 'info' },
   scholarship: { icon: '🎓', label: 'Scholarship', color: 'success' },
+  admission:   { icon: '🗂️', label: 'Admission',   color: 'primary' },
+  library:     { icon: '📖', label: 'Library',     color: 'info' },
   general:     { icon: '🔔', label: 'General',     color: 'gray' },
 };
 
 const ROUTE_BY_TYPE = {
-  notice:      { school_admin: '/notices',     teacher: '/teacher/notices',    parent: '/parent/notices',    student: '/student/notices' },
-  homework:    { school_admin: '/homework',    teacher: '/teacher/homework',   parent: '/parent/homework',   student: '/student/homework' },
-  leave:       { school_admin: '/leaves',      teacher: '/teacher/leaves',     student: '/student/leaves' },
-  fees:        { school_admin: '/fees',        parent: '/parent/fees',         student: '/student/fees' },
-  exam:        { school_admin: '/results',     teacher: '/teacher/exams',      parent: '/parent/results',    student: '/student/results' },
-  attendance:  { school_admin: '/attendance',  teacher: '/teacher/attendance', parent: '/parent/attendance', student: '/student/attendance' },
-  timetable:   { school_admin: '/timetable',   student: '/student/timetable' },
-  scholarship: { school_admin: '/scholarships' },
+  notice:      { school_admin: '/admin/notices',     teacher: '/teacher/notices',    parent: '/parent/notices',    student: '/student/notices' },
+  homework:    { school_admin: '/admin/homework',    teacher: '/teacher/homework',   parent: '/parent/homework',   student: '/student/homework' },
+  leave:       { school_admin: '/admin/leaves',      teacher: '/teacher/leaves',     parent: '/parent/leaves',     student: '/student/leaves' },
+  fees:        { school_admin: '/admin/fees',        parent: '/parent/fees',         student: '/student/fees' },
+  exam:        { school_admin: '/admin/results',     teacher: '/teacher/exams',      parent: '/parent/results',    student: '/student/results' },
+  attendance:  { school_admin: '/admin/attendance',  teacher: '/teacher/attendance', parent: '/parent/attendance', student: '/student/attendance' },
+  timetable:   { school_admin: '/admin/timetable',   teacher: '/teacher/timetable', parent: '/parent/timetable', student: '/student/timetable' },
+  scholarship: { school_admin: '/admin/scholarships' },
+  admission:   { school_admin: '/admin/admissions' },
+  library:     { school_admin: '/admin/library', parent: '/parent/services', student: '/student/services' },
 };
 
 const DASHBOARD_BY_ROLE = {
-  school_admin: '/dashboard',
+  school_admin: '/admin/dashboard',
   teacher: '/teacher/dashboard',
   parent: '/parent/dashboard',
   student: '/student/dashboard',

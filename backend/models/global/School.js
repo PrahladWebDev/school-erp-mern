@@ -101,6 +101,20 @@ const schoolSchema = new mongoose.Schema({
     const year = now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1;
     return `${year}-${year + 1}`;
   }},
+  academicStartMonth: { type: Number, min: 1, max: 12, default: 4 }, // April
+  principalName: { type: String, trim: true },
+  affiliationNumber: { type: String, trim: true },
+  udiseCode: { type: String, trim: true },
+  feeSettings: {
+    dueDay: { type: Number, min: 1, max: 28, default: 10 }, // instalments fall due on this day
+    lateFeeType: { type: String, enum: ['none', 'flat', 'per_day'], default: 'none' },
+    lateFeeAmount: { type: Number, min: 0, default: 0 },
+    lateFeeMax: { type: Number, min: 0, default: 0 }, // 0 = no limit
+    graceDays: { type: Number, min: 0, default: 0 }
+  },
+  libraryFinePerDay: { type: Number, min: 0, default: 2 },
+  libraryLoanDays: { type: Number, min: 1, default: 14 },
+  onlineAdmissionsOpen: { type: Boolean, default: false },
   workingDays: {
     type: [String],
     default: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -132,8 +146,6 @@ const schoolSchema = new mongoose.Schema({
 });
 
 // Indexes
-schoolSchema.index({ schoolCode: 1 });
-schoolSchema.index({ slug: 1 });
 schoolSchema.index({ status: 1 });
 schoolSchema.index({ 'subscription.planName': 1 });
 

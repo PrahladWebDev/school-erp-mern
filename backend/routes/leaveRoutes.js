@@ -8,6 +8,7 @@ router.use(protect, schoolBoundary);
 
 router.get('/', ctrl.getAll);
 router.post('/', ctrl.apply);
+router.patch('/:id/cancel', ctrl.cancel);
 router.patch('/:id/approve', restrictTo('super_admin', 'school_admin', 'teacher'), ctrl.approve);
 
 module.exports = router;

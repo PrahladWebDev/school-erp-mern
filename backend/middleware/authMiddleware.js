@@ -37,6 +37,11 @@ const protect = async (req, res, next) => {
       return next(new AppError('The user belonging to this token no longer exists.', 401));
     }
 
+    // Password changed (or reset) after this login → that session ends
+    if (User.tokenIsStale(currentUser, decoded.iat)) {
+      return next(new AppError('Your password was changed. Please log in again.', 401));
+    }
+
     // Check if account is active
     if (!currentUser.isActive) {
       return next(new AppError('Your account has been deactivated. Please contact admin.', 401));

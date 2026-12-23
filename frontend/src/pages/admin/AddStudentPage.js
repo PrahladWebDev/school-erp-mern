@@ -1,12 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { studentAPI, classAPI } from '../../api';
-import { Card, Modal } from '../../components/common';
+import { studentAPI, classAPI, enquiryAPI } from '../../api';
+import { Card, PageLoader } from '../../components/common';
+import { CredentialsModal } from '../../components/common/forms';
+import { todayStr, dateInput, errMsg } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
+// Admission form. With an :id in the address it edits that student instead.
 export default function AddStudentPage() {
   const navigate = useNavigate();
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const enquiryId = searchParams.get('enquiry');
+  const [loading, setLoading] = useState(!!(id || enquiryId));
   const { school } = useSelector(s => s.auth);
   const [classes, setClasses] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -18,17 +25,55 @@ export default function AddStudentPage() {
     firstName:'', lastName:'', gender:'', dateOfBirth:'', bloodGroup:'Unknown',
     aadharNumber:'', mobileNumber:'', email:'',
     class:'', section:'', academicYear: '', rollNumber:'',
-    category:'General', religion:'', admissionDate: new Date().toISOString().split('T')[0],
-    guardians:[{ relation:'father', name:'', mobile:'', occupation:'' }],
-    address:{ current:{ line1:'', village:'', taluka:'', district:'', state:'Maharashtra', pincode:'' }, sameAsCurrent:true },
+    category:'General', religion:'', admissionDate: todayStr(), caste:'', motherTongue:'', admissionNumber:'',
+    previousSchool:{ name:'', class:'' },
+    guardians:[{ relation:'father', name:'', mobile:'', email:'', occupation:'' }],
+    address:{ current:{ line1:'', village:'', taluka:'', district:'', state:'', pincode:'' }, sameAsCurrent:true },
     emergencyContact:{ name:'', relation:'', mobile:'' },
   });
 
+  const year = school?.currentAcademicYear;
   useEffect(() => {
-    classAPI.getAll({ academicYear: school?.currentAcademicYear })
-      .then(r => setClasses(r.data.data.classes || []));
-    setForm(f => ({ ...f, academicYear: school?.currentAcademicYear || '' }));
-  }, [school]);
+    if (!year) return;
+    if (!id) {
+      setForm(f => ({ ...f, academicYear: year }));
+      classAPI.getAll({ academicYear: year }).then(r => setClasses(r.data.data.classes || [])).catch(() => toast.error('Failed to load classes'));
+      return;
+    }
+    studentAPI.getById(id).then(async ({ data }) => {
+      const s = data.data.student;
+      const { data: c } = await classAPI.getAll({ academicYear: s.academicYear });
+      setClasses(c.data.classes || []);
+      setPhotoPreview(s.photo?.url || null);
+      setForm(f => {
+        const next = { ...f };
+        Object.keys(f).forEach(k => { if (typeof f[k] === 'string' && s[k] !== undefined && s[k] !== null) next[k] = s[k]; });
+        return {
+          ...next, class: s.class?._id || '', dateOfBirth: dateInput(s.dateOfBirth), admissionDate: dateInput(s.admissionDate),
+          guardians: s.guardians?.length ? s.guardians.map(({ userId, ...g }) => g) : f.guardians,
+          previousSchool: { ...f.previousSchool, ...s.previousSchool },
+          emergencyContact: { ...f.emergencyContact, ...s.emergencyContact },
+          address: { ...f.address, current: { ...f.address.current, ...s.address?.current } }
+        };
+      });
+      setLoading(false);
+    }).catch(err => { toast.error(errMsg(err, 'Failed to load student')); navigate('/admin/students'); });
+  }, [year, id, navigate]);
+
+  // Opened from an admission enquiry: copy its details in
+  useEffect(() => {
+    if (!enquiryId || id) return;
+    enquiryAPI.getById(enquiryId).then(({ data }) => {
+      const q = data.data.enquiry;
+      const [firstName, ...rest] = q.studentName.trim().split(/\s+/);
+      setForm(f => ({
+        ...f, firstName, lastName: rest.join(' '), gender: q.gender || '', dateOfBirth: dateInput(q.dateOfBirth),
+        previousSchool: { ...f.previousSchool, name: q.previousSchool || '' },
+        guardians: [{ relation: q.relation || 'father', name: q.guardianName, mobile: q.mobile, email: q.email || '', occupation: '' }],
+        address: { ...f.address, current: { ...f.address.current, line1: q.address || '' } }
+      }));
+    }).catch(() => toast.error('Failed to load the enquiry')).finally(() => setLoading(false));
+  }, [enquiryId, id]);
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }));
   const setGuardian = (idx, key, val) => setForm(f => {
@@ -49,28 +94,25 @@ export default function AddStudentPage() {
     }
     setSaving(true);
     try {
-      const { data } = await studentAPI.create(form);
-      const student = data.data.student;
-      const creds = data.data.loginCredentials || [];
+      // The server fills in the admission number when it is blank
+      const { admissionNumber, ...rest } = form;
+      const { data } = id
+        ? await studentAPI.update(id, rest)
+        : await studentAPI.create({ ...rest, ...(admissionNumber && { admissionNumber }), ...(enquiryId && { enquiryId }) });
+      const { student, loginCredentials = [], warnings = [] } = data.data;
 
-      // Upload photo if selected
       if (photoFile) {
         try {
           const fd = new FormData();
           fd.append('photo', photoFile);
           await studentAPI.uploadPhoto(student._id, fd);
-        } catch (photoErr) {
-          toast.error('Student created but photo upload failed');
-        }
+        } catch (photoErr) { warnings.push('Saved, but the photo upload failed. Edit the student to try again.'); }
       }
 
-      toast.success(`Student admitted! Admission No: ${student.admissionNumber}`);
-      if (creds.length > 0) {
-        setCredsModal({ admissionNumber: student.admissionNumber, name: `${student.firstName} ${student.lastName || ''}`, creds });
-      } else {
-        navigate('/admin/students');
-      }
-    } catch (err) { toast.error(err.response?.data?.message || 'Failed to admit student'); }
+      toast.success(id ? 'Student updated' : `Student admitted! Admission No: ${student.admissionNumber}`);
+      if (loginCredentials.length || warnings.length) setCredsModal({ creds: loginCredentials, warnings, studentId: student._id });
+      else navigate(`/admin/students/${student._id}`);
+    } catch (err) { toast.error(errMsg(err, 'Failed to save student')); }
     finally { setSaving(false); }
   };
 
@@ -82,11 +124,13 @@ export default function AddStudentPage() {
     </div>
   );
 
+  if (loading) return <PageLoader />;
+
   return (
     <div>
       <div className="page-header">
-        <div className="page-header-left"><h1>Admit New Student</h1></div>
-        <button className="btn btn-ghost" onClick={() => navigate('/admin/students')}>← Back</button>
+        <div className="page-header-left"><h1>{id ? 'Edit Student' : 'Admit New Student'}</h1></div>
+        <button className="btn btn-ghost" onClick={() => navigate(-1)}>← Back</button>
       </div>
 
       <form onSubmit={handleSubmit}>
@@ -153,6 +197,8 @@ export default function AddStudentPage() {
               {field('Aadhaar Number','aadharNumber','text',false,'12-digit number')}
               {field('Mobile Number','mobileNumber','tel',false,'Student mobile')}
               {field('Email','email','email',false,'student@email.com')}
+              {field('Religion','religion')}
+              {field('Mother Tongue','motherTongue')}
             </div>
           </Card>
 
@@ -161,7 +207,7 @@ export default function AddStudentPage() {
             <div className="form-grid-3">
               <div className="form-group">
                 <label className="form-label">Class <span className="required">*</span></label>
-                <select className="form-select" required value={form.class} onChange={e => set('class',e.target.value)}>
+                <select className="form-select" required value={form.class} onChange={e => setForm(f => ({ ...f, class: e.target.value, section: '' }))}>
                   <option value="">Select Class</option>
                   {classes.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
                 </select>
@@ -176,10 +222,17 @@ export default function AddStudentPage() {
               </div>
               <div className="form-group">
                 <label className="form-label">Academic Year</label>
-                <input className="form-input" value={form.academicYear} onChange={e => set('academicYear',e.target.value)} placeholder="2024-2025" />
+                <input className="form-input" value={form.academicYear} readOnly title="Change the session in School Settings" />
               </div>
               {field('Roll Number','rollNumber','text',false,'Auto-assigned if empty')}
+              {!id && field('Admission Number','admissionNumber','text',false,'Auto-generated if empty')}
               {field('Admission Date','admissionDate','date')}
+              {[['name','Previous School'],['class','Previous Class']].map(([k,l]) => (
+                <div key={k} className="form-group">
+                  <label className="form-label">{l}</label>
+                  <input className="form-input" value={form.previousSchool[k] || ''} onChange={e => set('previousSchool', { ...form.previousSchool, [k]: e.target.value })} />
+                </div>
+              ))}
             </div>
           </Card>
 
@@ -205,12 +258,22 @@ export default function AddStudentPage() {
                   </div>
                   <div className="form-group">
                     <label className="form-label">Mobile</label>
-                    <input className="form-input" type="tel" value={g.mobile} onChange={e => setGuardian(i,'mobile',e.target.value)} placeholder="10-digit mobile" />
+                    <input className="form-input" type="tel" value={g.mobile || ''} maxLength={10} onChange={e => setGuardian(i,'mobile',e.target.value)} placeholder="10-digit mobile" />
                   </div>
                   <div className="form-group">
                     <label className="form-label">Occupation</label>
-                    <input className="form-input" value={g.occupation} onChange={e => setGuardian(i,'occupation',e.target.value)} placeholder="Farmer / Teacher..." />
+                    <input className="form-input" value={g.occupation || ''} onChange={e => setGuardian(i,'occupation',e.target.value)} placeholder="Farmer / Teacher..." />
                   </div>
+                  <div className="form-group">
+                    <label className="form-label">Email</label>
+                    <input className="form-input" type="email" value={g.email || ''} onChange={e => setGuardian(i,'email',e.target.value)} placeholder="Used as the parent login" />
+                  </div>
+                  {form.guardians.length > 1 && (
+                    <div className="form-group" style={{ alignSelf:'end' }}>
+                      <button type="button" className="btn btn-ghost btn-sm" style={{ color:'var(--danger)' }}
+                        onClick={() => setForm(f => ({ ...f, guardians: f.guardians.filter((_, j) => j !== i) }))}>Remove</button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -227,7 +290,7 @@ export default function AddStudentPage() {
                 <div key={k} className="form-group">
                   <label className="form-label" style={{ textTransform:'capitalize' }}>{k.replace('line1','Address Line')}</label>
                   <input className="form-input"
-                    value={form.address.current[k]}
+                    value={form.address.current[k] || ''}
                     onChange={e => setForm(f => ({ ...f, address:{ ...f.address, current:{ ...f.address.current, [k]:e.target.value } } }))} />
                 </div>
               ))}
@@ -236,47 +299,15 @@ export default function AddStudentPage() {
         </div>
 
         <div style={{ display:'flex', gap:12, justifyContent:'flex-end', marginTop:24 }}>
-          <button type="button" className="btn btn-ghost" onClick={() => navigate('/admin/students')}>Cancel</button>
+          <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)}>Cancel</button>
           <button type="submit" className="btn btn-primary btn-lg" disabled={saving}>
-            {saving ? '⏳ Admitting...' : '👨‍🎓 Admit Student'}
+            {saving ? 'Saving...' : id ? 'Save Changes' : '👨‍🎓 Admit Student'}
           </button>
         </div>
       </form>
 
-      {/* Login Credentials Modal */}
-      <Modal isOpen={!!credsModal} onClose={() => { setCredsModal(null); navigate('/admin/students'); }}
-        title="✅ Student Admitted — Login Credentials"
-        footer={<button className="btn btn-primary" onClick={() => { setCredsModal(null); navigate('/admin/students'); }}>Done</button>}>
-        {credsModal && (
-          <div>
-            <div style={{ marginBottom: 16, padding: 12, background: '#f0fdf4', borderRadius: 8, border: '1px solid #bbf7d0' }}>
-              <strong>{credsModal.name}</strong> has been admitted successfully.<br />
-              <span style={{ fontSize: '0.875rem', color: 'var(--gray-500)' }}>Admission No: {credsModal.admissionNumber}</span>
-            </div>
-            <p style={{ fontWeight: 600, marginBottom: 12 }}>🔑 Login credentials generated:</p>
-            {credsModal.creds.map((c, i) => (
-              <div key={i} style={{ background: 'var(--gray-50)', borderRadius: 8, padding: 14, marginBottom: 10, border: '1px solid var(--gray-200)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                  <span className={`badge badge-${c.role === 'student' ? 'primary' : 'success'}`}>{c.role.charAt(0).toUpperCase() + c.role.slice(1)}</span>
-                  {c.name && <span style={{ fontSize: '0.875rem', color: 'var(--gray-600)' }}>{c.name} ({c.relation})</span>}
-                </div>
-                <div style={{ fontSize: '0.875rem' }}>
-                  <div>📧 <strong>Email:</strong> <code style={{ background: '#fff', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)' }}>{c.email}</code></div>
-                  <div style={{ marginTop: 4 }}>🔒 <strong>Password:</strong> <code style={{ background: '#fff', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--gray-200)', color: 'var(--primary)' }}>{c.password}</code></div>
-                </div>
-              </div>
-            ))}
-            <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginTop: 12 }}>
-              ⚠️ Save these passwords now. They won't be shown again.
-            </p>
-            <button className="btn btn-ghost w-full mt-2" onClick={() => {
-              const text = credsModal.creds.map(c => `${c.role.toUpperCase()}\nEmail: ${c.email}\nPassword: ${c.password}`).join('\n\n');
-              navigator.clipboard?.writeText(text);
-              toast.success('Copied to clipboard!');
-            }}>📋 Copy All Credentials</button>
-          </div>
-        )}
-      </Modal>
+      <CredentialsModal creds={credsModal?.creds} warnings={credsModal?.warnings} title={id ? 'Student updated' : '✅ Student admitted'}
+        onClose={() => navigate(`/admin/students/${credsModal.studentId}`)} />
     </div>
   );
 }

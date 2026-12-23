@@ -81,7 +81,7 @@ const leaveSchema = new mongoose.Schema({
   totalDays: { type: Number },
   leaveType: {
     type: String,
-    enum: ['sick', 'casual', 'emergency', 'vacation', 'other'],
+    enum: ['sick', 'casual', 'medical', 'family', 'emergency', 'vacation', 'other'],
     required: true
   },
   reason: { type: String, required: true },
@@ -147,7 +147,7 @@ const expenseSchema = new mongoose.Schema({
   category: {
     type: String,
     enum: [
-      'salary', 'rent', 'electricity', 'water', 'maintenance',
+      'salary', 'rent', 'electricity', 'water', 'utilities', 'maintenance', 'events',
       'stationery', 'equipment', 'sports', 'transport', 'other'
     ],
     required: true
@@ -188,6 +188,8 @@ const scholarshipSchema = new mongoose.Schema({
     categories: [{ type: String }],
     gender: { type: String, enum: ['any', 'male', 'female'], default: 'any' }
   },
+  type: { type: String, enum: ['merit', 'need_based', 'sports', 'cultural', 'government', 'other'], default: 'merit' },
+  criteria: { type: String, trim: true },
   applicationDeadline: { type: Date },
   academicYear: { type: String, required: true },
   applications: [{

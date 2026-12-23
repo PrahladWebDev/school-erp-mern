@@ -3,26 +3,17 @@ import { useSelector } from 'react-redux';
 import { useLocation } from 'react-router-dom';
 import NotificationBell from './NotificationBell';
 
-const BREADCRUMB_MAP = {
-  '/dashboard': 'Dashboard', '/students': 'Students', '/students/add': 'Add Student',
-  '/teachers': 'Teachers', '/teachers/add': 'Add Teacher', '/classes': 'Classes',
-  '/attendance': 'Attendance', '/attendance/report': 'Attendance Report',
-  '/fees': 'Fee Management', '/exams': 'Examinations', '/results': 'Results',
-  '/homework': 'Homework', '/notices': 'Notice Board', '/timetable': 'Timetable',
-  '/leaves': 'Leave Management', '/accounting': 'Accounting', '/scholarships': 'Scholarships',
-  '/settings': 'School Settings', '/notifications': 'Notifications',
-  '/super-admin/dashboard': 'Dashboard',
-  '/super-admin/schools': 'Schools', '/teacher/dashboard': 'Dashboard',
-  '/teacher/attendance': 'Attendance', '/teacher/homework': 'Homework',
-  '/teacher/notifications': 'Notifications', '/teacher/leaves': 'Leave Requests',
-  '/parent/dashboard': 'Dashboard', '/parent/notifications': 'Notifications',
-  '/student/dashboard': 'Dashboard', '/student/notifications': 'Notifications',
+// Page name from the last readable part of the address: /admin/fees/collect/64ab… → "Collect"
+const NAMES = { add: 'Admit Student', import: 'Import Students', promote: 'Promote Students', 'id-cards': 'ID Cards', collect: 'Collect Fee', report: 'Attendance Report', marks: 'Enter Marks', edit: 'Edit', notices: 'Notice Board', profile: 'Profile & Settings' };
+const pageTitle = (path) => {
+  const part = path.split('/').filter(p => p && !/^[0-9a-f]{24}$/.test(p)).pop() || 'dashboard';
+  return NAMES[part] || part.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 };
 
 export default function Topbar({ collapsed, onToggleSidebar, onToggleMobile }) {
   const location = useLocation();
   const { user, school } = useSelector(s => s.auth);
-  const pageName = BREADCRUMB_MAP[location.pathname] || 'School ERP';
+  const pageName = pageTitle(location.pathname);
 
   const ROLE_LABELS = {
     super_admin: 'Super Admin', school_admin: 'Admin',

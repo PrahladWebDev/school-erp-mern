@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { dashboardAPI } from '../../api';
 import { StatCard, Card, PageLoader, ProgressBar } from '../../components/common';
+import { inr, fmtDate } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function SchoolAdminDashboard() {
@@ -17,7 +18,7 @@ export default function SchoolAdminDashboard() {
   }, []);
 
   if (loading) return <PageLoader />;
-  const { stats = {}, recentAdmissions = [], recentNotices = [] } = data || {};
+  const { stats = {}, recentAdmissions = [], recentNotices = [], notMarked = [], upcoming = [], birthdays = [], holiday } = data || {};
   const { todayAttendance = {}, feeCollection = {} } = stats;
 
   return (
@@ -33,9 +34,22 @@ export default function SchoolAdminDashboard() {
       <div className="grid-4 mb-5">
         <StatCard icon="👨‍🎓" label="Total Students"   value={stats.totalStudents}  color="#1e3a5f" bg="#e8f0fe" />
         <StatCard icon="👩‍🏫" label="Total Teachers"   value={stats.totalTeachers}  color="#0284c7" bg="#f0f9ff" />
-        <StatCard icon="⏳"   label="Pending Leaves"  value={stats.pendingLeaves}  color="#d97706" bg="#fffbeb" />
-        <StatCard icon="💰"   label="Pending Fees"    value={stats.pendingFees}    color="#dc2626" bg="#fef2f2" />
+        <StatCard icon="💵"   label="Fees Received Today" value={inr(stats.collectedToday)} color="#16a34a" bg="#f0fdf4" />
+        <StatCard icon="💰"   label="Overdue Fees"    value={stats.pendingFees}    color="#dc2626" bg="#fef2f2" />
       </div>
+
+      {/* What needs attention today */}
+      <Card title="To do today" className="mb-5">
+        <div className="row-actions">
+          {holiday && <span className="badge badge-info">Holiday: {holiday}</span>}
+          {notMarked.length > 0 && <button className="btn btn-outline btn-sm" onClick={() => navigate('/admin/attendance')}>✅ Attendance not marked: {notMarked.slice(0, 6).join(', ')}{notMarked.length > 6 && ` +${notMarked.length - 6} more`}</button>}
+          {stats.pendingLeaves > 0 && <button className="btn btn-outline btn-sm" onClick={() => navigate('/admin/leaves')}>🌿 {stats.pendingLeaves} leave requests</button>}
+          {stats.followUps > 0 && <button className="btn btn-outline btn-sm" onClick={() => navigate('/admin/admissions')}>🗂️ {stats.followUps} admission follow-ups</button>}
+          {stats.overdueBooks > 0 && <button className="btn btn-outline btn-sm" onClick={() => navigate('/admin/library')}>📖 {stats.overdueBooks} overdue books</button>}
+          {birthdays.map(b => <span key={b.name + b.className} className="badge badge-warning">🎂 {b.name} ({b.className})</span>)}
+          {!holiday && !notMarked.length && !stats.pendingLeaves && !stats.followUps && !stats.overdueBooks && !birthdays.length && <span style={{ color: 'var(--gray-500)', fontSize: '0.875rem' }}>Nothing is waiting.</span>}
+        </div>
+      </Card>
 
       <div className="grid-3 mb-5">
         {/* Today's Attendance */}
@@ -78,6 +92,18 @@ export default function SchoolAdminDashboard() {
             ))}
           </div>
           <button className="btn btn-outline btn-sm w-full mt-4" onClick={() => navigate('/admin/fees')}>Manage Fees</button>
+        </Card>
+
+        {/* Coming up */}
+        <Card title="Coming Up" action={<button className="btn btn-ghost btn-sm" onClick={() => navigate('/admin/calendar')}>Calendar</button>}>
+          {upcoming.length === 0
+            ? <p style={{ color:'var(--gray-400)', fontSize:'0.875rem' }}>Nothing planned</p>
+            : upcoming.map(e => (
+              <div key={e._id} style={{ padding:'8px 0', borderBottom:'1px solid var(--gray-100)' }}>
+                <div style={{ fontWeight:500, fontSize:'0.875rem' }}>{e.title}</div>
+                <div style={{ fontSize:'0.75rem', color:'var(--gray-400)', marginTop:2 }}>{e.type} • {fmtDate(e.startDate)}</div>
+              </div>
+            ))}
         </Card>
 
         {/* Recent Notices */}

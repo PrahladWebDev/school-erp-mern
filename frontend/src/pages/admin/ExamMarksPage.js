@@ -1,217 +1,117 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { examAPI, studentAPI } from '../../api';
-import { Card, PageLoader, EmptyState } from '../../components/common';
 import toast from 'react-hot-toast';
+import { examAPI } from '../../api';
+import { Card, PageLoader } from '../../components/common';
+import { errMsg, nameOf } from '../../utils/helpers';
 
+// Marks sheet, used by the admin and by teachers (for their own subjects)
 export default function ExamMarksPage() {
-  const { school, user } = useSelector(s => s.auth);
-  const [exams, setExams] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedExam, setSelectedExam] = useState(null);
-  const [students, setStudents] = useState([]);
-  const [marks, setMarks] = useState({});
-  const [absent, setAbsent] = useState({});
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user } = useSelector(s => s.auth);
+  const [sheet, setSheet] = useState(null);
+  const [marks, setMarks] = useState({}); // studentId → { subject: { value, absent } }
+  const [dirty, setDirty] = useState(new Set());
   const [saving, setSaving] = useState(false);
-  const [studentsLoading, setStudentsLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const { data } = await examAPI.getMarks(id);
+      const { exam, students, results } = data.data;
+      const saved = new Map(results.map(r => [r.studentId, r]));
+      setMarks(Object.fromEntries(students.map(s => [s._id, Object.fromEntries(exam.subjects.map(sub => {
+        const m = saved.get(s._id)?.marks.find(x => x.subjectName === sub.subjectName);
+        return [sub.subjectName, { value: m?.isAbsent ? '' : m?.marksObtained ?? '', absent: !!m?.isAbsent }];
+      }))])));
+      setSheet(data.data);
+      setDirty(new Set());
+    } catch (err) { toast.error(errMsg(err, 'Failed to load the marks sheet')); navigate(-1); }
+  }, [id, navigate]);
+  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    examAPI.getAll({ academicYear: school?.currentAcademicYear })
-      .then(r => setExams(r.data.data.exams || []))
-      .catch(() => toast.error('Failed to load exams'))
-      .finally(() => setLoading(false));
-  }, [school]);
+    const warn = (e) => { if (dirty.size) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
-  const openExam = async (exam) => {
-    setSelectedExam(exam);
-    setStudentsLoading(true);
-    try {
-      const { data } = await studentAPI.getAll({
-        classId: exam.classId?._id || exam.classId,
-        status: 'active', limit: 200,
-        academicYear: school?.currentAcademicYear
-      });
-      const stuList = data.data.students || [];
-      setStudents(stuList);
-      const initMarks = {};
-      const initAbsent = {};
-      stuList.forEach(s => {
-        initMarks[s._id] = {};
-        initAbsent[s._id] = {};
-        exam.subjects?.forEach(sub => {
-          initMarks[s._id][sub.subjectName] = '';
-          initAbsent[s._id][sub.subjectName] = false;
-        });
-      });
-      setMarks(initMarks);
-      setAbsent(initAbsent);
-    } catch { toast.error('Failed to load students'); }
-    finally { setStudentsLoading(false); }
+  if (!sheet) return <PageLoader />;
+  const { exam, students, editableSubjects } = sheet;
+  const locked = exam.isResultPublished && user?.role === 'teacher';
+  const canEdit = (sub) => !locked && editableSubjects.includes(sub);
+  const isBad = (sub, m) => m.value !== '' && (Number(m.value) < 0 || Number(m.value) > sub.maxMarks);
+  const set = (sid, sub, patch) => {
+    setMarks(all => ({ ...all, [sid]: { ...all[sid], [sub]: { ...all[sid][sub], ...patch } } }));
+    setDirty(d => new Set(d).add(sid));
   };
 
-  const setMark = (studentId, subject, val) =>
-    setMarks(m => ({ ...m, [studentId]: { ...m[studentId], [subject]: val } }));
-
-  const toggleAbsent = (studentId, subject) =>
-    setAbsent(a => ({ ...a, [studentId]: { ...a[studentId], [subject]: !a[studentId]?.[subject] } }));
-
-  const handleSubmit = async () => {
-    if (!selectedExam) return;
+  const save = async () => {
+    const wrong = students.find(s => exam.subjects.some(sub => isBad(sub, marks[s._id][sub.subjectName])));
+    if (wrong) return toast.error(`Check the marks of ${nameOf(wrong)}`);
     setSaving(true);
     try {
-      // Send in the format the backend expects: { results: [{ studentId, marks: [...] }] }
-      const results = students.map(s => ({
-        studentId: s._id,
-        marks: (selectedExam.subjects || []).map(sub => ({
-          subjectName: sub.subjectName,
-          marksObtained: absent[s._id]?.[sub.subjectName] ? 0 : parseFloat(marks[s._id]?.[sub.subjectName] || 0),
-          maxMarks: sub.maxMarks,
-          passMarks: sub.passMarks,
-          isAbsent: !!absent[s._id]?.[sub.subjectName]
+      const { data } = await examAPI.enterMarks(id, {
+        results: [...dirty].map(sid => ({
+          studentId: sid,
+          marks: exam.subjects.filter(s => canEdit(s.subjectName)).map(s => {
+            const m = marks[sid][s.subjectName];
+            return { subjectName: s.subjectName, marksObtained: m.value === '' ? null : Number(m.value), isAbsent: m.absent };
+          })
         }))
-      }));
-      await examAPI.enterMarks(selectedExam._id, { results });
-      toast.success('Marks saved successfully!');
-      setSelectedExam(null);
-    } catch (err) { toast.error(err.response?.data?.message || 'Failed to save marks'); }
+      });
+      toast.success(data.message);
+      await load();
+    } catch (err) { toast.error(errMsg(err, 'Failed to save marks')); }
     finally { setSaving(false); }
   };
+  const back = () => { if (!dirty.size || window.confirm('Leave without saving the marks you changed?')) navigate(-1); };
 
-  if (loading) return <PageLoader />;
-
-  if (selectedExam) {
-    return (
-      <div>
-        <div className="page-header">
-          <div className="page-header-left">
-            <h1>Enter Marks</h1>
-            <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem' }}>
-              {selectedExam.name} — {selectedExam.classId?.name || ''} &nbsp;
-              <span style={{ fontSize: '0.78rem', background: 'var(--primary)', color: '#fff', padding: '2px 8px', borderRadius: 99 }}>
-                {user?.role === 'school_admin' ? 'Admin' : user?.role === 'teacher' ? 'Teacher' : user?.role || 'Admin'}
-              </span>
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 12 }}>
-            <button className="btn btn-ghost" onClick={() => setSelectedExam(null)}>← Back</button>
-            <button className="btn btn-primary" onClick={handleSubmit} disabled={saving}>
-              {saving ? 'Saving...' : '💾 Save Marks'}
-            </button>
-          </div>
-        </div>
-
-        {studentsLoading ? <PageLoader /> : (
-          <Card title={`Students (${students.length})`}>
-            <p style={{ fontSize: '0.8rem', color: 'var(--gray-400)', marginBottom: 12 }}>
-              ℹ️ Check "Absent" if a student was absent for that subject.
-            </p>
-            <div className="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Student</th>
-                    {selectedExam.subjects?.map(sub => (
-                      <th key={sub.subjectName} style={{ minWidth: 100 }}>
-                        {sub.subjectName}
-                        <br />
-                        <span style={{ fontSize: '0.7rem', fontWeight: 400, color: 'var(--gray-400)' }}>
-                          Max: {sub.maxMarks} | Pass: {sub.passMarks}
-                        </span>
-                      </th>
-                    ))}
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {students.map(s => {
-                    const total = (selectedExam.subjects || []).reduce((sum, sub) => {
-                      if (absent[s._id]?.[sub.subjectName]) return sum;
-                      return sum + (parseFloat(marks[s._id]?.[sub.subjectName]) || 0);
-                    }, 0);
-                    return (
-                      <tr key={s._id}>
-                        <td style={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
-                          {s.firstName} {s.lastName}
-                          <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)' }}>{s.admissionNumber}</div>
-                        </td>
-                        {selectedExam.subjects?.map(sub => (
-                          <td key={sub.subjectName}>
-                            {absent[s._id]?.[sub.subjectName] ? (
-                              <div>
-                                <span style={{ color: 'var(--danger)', fontWeight: 600, fontSize: '0.8rem' }}>ABSENT</span>
-                                <br />
-                                <button
-                                  style={{ fontSize: '0.7rem', color: 'var(--gray-400)', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
-                                  onClick={() => toggleAbsent(s._id, sub.subjectName)}>undo</button>
-                              </div>
-                            ) : (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                                <input
-                                  type="number" className="form-input"
-                                  style={{ width: 64, padding: '4px 8px' }}
-                                  min={0} max={sub.maxMarks}
-                                  value={marks[s._id]?.[sub.subjectName] ?? ''}
-                                  onChange={e => setMark(s._id, sub.subjectName, e.target.value)}
-                                />
-                                <button
-                                  title="Mark absent"
-                                  style={{ fontSize: '0.7rem', color: 'var(--danger)', background: 'none', border: '1px solid var(--danger)', borderRadius: 4, cursor: 'pointer', padding: '2px 4px', whiteSpace: 'nowrap' }}
-                                  onClick={() => toggleAbsent(s._id, sub.subjectName)}>A</button>
-                              </div>
-                            )}
-                          </td>
-                        ))}
-                        <td style={{ fontWeight: 600, color: 'var(--primary)' }}>{total}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        )}
-      </div>
-    );
-  }
+  const blanks = students.reduce((n, s) => n + exam.subjects.filter(sub => { const m = marks[s._id][sub.subjectName]; return !m.absent && m.value === ''; }).length, 0);
 
   return (
     <div>
       <div className="page-header">
-        <div className="page-header-left">
-          <h1>Enter Marks</h1>
-          <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem' }}>Admin marks entry — select an exam below</p>
+        <div className="page-header-left"><h1>{exam.name}</h1><p>{exam.classId?.name} · {students.length} students · {blanks ? `${blanks} marks still blank` : 'all marks entered'}</p></div>
+        <div className="row-actions">
+          <button className="btn btn-ghost" onClick={back}>← Back</button>
+          <button className="btn btn-primary" onClick={save} disabled={saving || !dirty.size}>{saving ? 'Saving...' : dirty.size ? `Save Marks (${dirty.size} changed)` : 'Saved'}</button>
         </div>
       </div>
-      {exams.length === 0
-        ? <EmptyState icon="📝" title="No exams available" description="Create exams from the Exams page first" />
-        : <Card title="Select Exam to Enter Marks">
-          <div className="table-wrapper">
-            <table>
-              <thead><tr><th>Exam Name</th><th>Type</th><th>Class</th><th>Date</th><th>Status</th><th></th></tr></thead>
-              <tbody>
-                {exams.map(ex => (
-                  <tr key={ex._id}>
-                    <td style={{ fontWeight: 500 }}>{ex.name}</td>
-                    <td style={{ textTransform: 'capitalize' }}>{ex.examType?.replace('_', ' ')}</td>
-                    <td>{ex.classId?.name || '—'}</td>
-                    <td>{ex.startDate ? new Date(ex.startDate).toLocaleDateString('en-IN') : '—'}</td>
-                    <td>
-                      <span className={`badge badge-${ex.status === 'completed' ? 'success' : ex.status === 'ongoing' ? 'warning' : 'info'}`}>
-                        {ex.status}
-                      </span>
-                    </td>
-                    <td>
-                      {ex.status !== 'cancelled' && (
-                        <button className="btn btn-primary btn-sm" onClick={() => openExam(ex)}>Enter Marks</button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      }
+
+      {locked && <div className="note note-info">Results are published, so only the admin can change marks now.</div>}
+      {!editableSubjects.length && <div className="note note-warning">You are not set as class teacher or subject teacher for this class. Ask the admin to add you on the Classes page.</div>}
+      {exam.isResultPublished && !locked && <div className="note note-warning">These results are published. Students and parents see any change at once.</div>}
+
+      <Card>
+        {!students.length ? <p style={{ textAlign: 'center', padding: 32, color: 'var(--gray-500)' }}>No active students in this class for {exam.academicYear}.</p> : (
+          <div className="table-wrapper"><table>
+            <thead><tr><th>Roll</th><th>Student</th>
+              {exam.subjects.map(s => <th key={s.subjectName}>{s.subjectName}<div style={{ fontSize: '0.7rem', fontWeight: 400 }}>Max {s.maxMarks}, pass {s.passMarks}</div></th>)}
+              <th>Total</th></tr></thead>
+            <tbody>{students.map(s => (
+              <tr key={s._id}>
+                <td>{s.rollNumber}</td>
+                <td style={{ whiteSpace: 'nowrap' }}><strong>{nameOf(s)}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>{s.admissionNumber}{s.section && ` · ${s.section}`}</div></td>
+                {exam.subjects.map(sub => {
+                  const m = marks[s._id][sub.subjectName];
+                  if (!canEdit(sub.subjectName)) return <td key={sub.subjectName}>{m.absent ? 'AB' : m.value === '' ? '—' : m.value}</td>;
+                  return (
+                    <td key={sub.subjectName}><div style={{ display: 'flex', gap: 4 }}>
+                      <input className="form-input" type="number" min="0" max={sub.maxMarks} step="any" disabled={m.absent} placeholder={m.absent ? 'AB' : ''}
+                        style={{ width: 74, padding: '5px 8px', ...(isBad(sub, m) && { borderColor: 'var(--danger)', background: 'var(--danger-bg)' }) }}
+                        aria-label={`${sub.subjectName} marks for ${nameOf(s)}`} value={m.value} onChange={e => set(s._id, sub.subjectName, { value: e.target.value })} />
+                      <span className="seg"><button type="button" className={m.absent ? 'on' : ''} title="Absent" aria-pressed={m.absent} onClick={() => set(s._id, sub.subjectName, { absent: !m.absent, value: '' })}>AB</button></span>
+                    </div></td>
+                  );
+                })}
+                <td><strong>{exam.subjects.reduce((t, sub) => t + (Number(marks[s._id][sub.subjectName].value) || 0), 0)}</strong></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </Card>
     </div>
   );
 }

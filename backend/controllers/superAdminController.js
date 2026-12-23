@@ -6,6 +6,7 @@ const User = require('../models/global/User');
 const AuditLog = require('../models/global/AuditLog');
 const AppError = require('../utils/AppError');
 const { logger } = require('../utils/logger');
+const { searchRegex } = require('../utils/helpers');
 const {  buildTenantDbUri } = require('../config/database');
 
 // ─── @POST /api/super-admin/schools ───────────────────────────────────────────
@@ -16,6 +17,11 @@ const createSchool = async (req, res, next) => {
       adminName, adminEmail, adminMobile, adminPassword,
       subscriptionPlan, location, logo
     } = req.body;
+
+    // Check first: otherwise the school is created and only then its admin login fails
+    if (await User.exists({ email: adminEmail.toLowerCase() })) {
+      return next(new AppError(`The admin email ${adminEmail} is already used by another account`, 409));
+    }
 
     // Generate school code
     const schoolCode = name
@@ -28,8 +34,12 @@ const createSchool = async (req, res, next) => {
    const dbUri = buildTenantDbUri(dbName);
 
     // Create school record
+    // Two schools may have the same name, but slugs must differ
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'school';
+    const slug = await School.exists({ slug: base }) ? `${base}-${schoolCode.slice(-4)}` : base;
+
     const school = await School.create({
-      schoolCode,
+      schoolCode, slug,
       name, type, board, medium, email, phone,
       address,
       dbUri,
@@ -45,7 +55,9 @@ const createSchool = async (req, res, next) => {
     });
 
     // Create school admin user
-    const adminUser = await User.create({
+    let adminUser;
+    try {
+      adminUser = await User.create({
       name: adminName,
       email: adminEmail,
       mobile: adminMobile,
@@ -54,7 +66,11 @@ const createSchool = async (req, res, next) => {
       schoolId: school._id,
       schoolCode: school.schoolCode,
       isActive: true
-    });
+      });
+    } catch (err) {
+      await School.deleteOne({ _id: school._id }); // no half-created schools
+      throw err;
+    }
 
     // Link admin to school
     await School.findByIdAndUpdate(school._id, { adminUserId: adminUser._id });
@@ -97,9 +113,9 @@ const getAllSchools = async (req, res, next) => {
     if (plan) filter['subscription.planName'] = plan;
     if (search) {
       filter.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { schoolCode: { $regex: search, $options: 'i' } },
-        { adminEmail: { $regex: search, $options: 'i' } }
+        { name: searchRegex(search) },
+        { schoolCode: searchRegex(search) },
+        { adminEmail: searchRegex(search) }
       ];
     }
 
@@ -176,15 +192,15 @@ const updateSubscription = async (req, res, next) => {
       req.params.id,
       {
         $set: {
-          'subscription.planName': planName,
-          'subscription.maxStudents': maxStudents,
-          'subscription.maxTeachers': maxTeachers,
-          'subscription.endDate': endDate,
-          'subscription.features': features,
+          ...(planName && { 'subscription.planName': planName }),
+          ...(maxStudents && { 'subscription.maxStudents': maxStudents }),
+          ...(maxTeachers && { 'subscription.maxTeachers': maxTeachers }),
+          ...(endDate && { 'subscription.endDate': endDate }),
+          ...(features && { 'subscription.features': features }),
           'subscription.isActive': true
         }
       },
-      { new: true }
+      { new: true, runValidators: true }
     ).select('-dbUri');
 
     if (!school) return next(new AppError('School not found', 404));
@@ -288,8 +304,8 @@ const getAllUsers = async (req, res, next) => {
     if (schoolId) filter.schoolId = schoolId;
     if (search) {
       filter.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } }
+        { name: searchRegex(search) },
+        { email: searchRegex(search) }
       ];
     }
 
@@ -422,17 +438,10 @@ const clearAllCache = async (req, res, next) => {
 };
 
 // ─── @PUT /api/super-admin/schools/:id ────────────────────────────────────────
-// Updates school info. If the school name changes the dbName/dbUri are
-// regenerated so the tenant always connects to the correct database.
-// The in-memory connection cache for that school is flushed automatically so
-// the very next request picks up the new URI instead of the stale one.
+// Updates school info. The school code and database never change: they are the
+// school's identity, and changing them would disconnect it from all its data.
 const updateSchool = async (req, res, next) => {
   try {
-    const { clearTenantCacheEntry } = require('../config/database');
-
-    const school = await School.findById(req.params.id).select('+dbUri');
-    if (!school) return next(new AppError('School not found', 404));
-
     const allowed = [
       'name', 'shortName', 'type', 'board', 'medium',
       'email', 'phone', 'website', 'address',
@@ -443,27 +452,6 @@ const updateSchool = async (req, res, next) => {
 
     const updates = {};
     allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
-
-    // ── Regenerate dbName / dbUri when name changes ──────────────────────────
-    // The dbName encodes the schoolCode (derived from the original name).
-    // When an admin renames a school we rebuild both so the stored value stays
-    // consistent with what is actually in MongoDB and stale cache is dropped.
-    if (updates.name && updates.name !== school.name) {
-      const newSchoolCode = updates.name
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, '')
-        .slice(0, 6) + school.schoolCode.slice(-4); // keep original numeric suffix
-
-     const newDbName = `school_${newSchoolCode.toLowerCase()}`;
-
-updates.schoolCode = newSchoolCode;
-updates.dbName    = newDbName;
-updates.dbUri     = buildTenantDbUri(newDbName);
-
-      // Drop stale in-memory tenant connection so next request reconnects
-      await clearTenantCacheEntry(req.params.id);
-      logger.info(`School ${school.schoolCode} renamed → ${newSchoolCode}; tenant cache cleared`);
-    }
 
     const updated = await School.findByIdAndUpdate(
       req.params.id,

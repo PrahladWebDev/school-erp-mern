@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { timetableAPI, classAPI } from '../../api';
+import { timetableAPI, classAPI, teacherAPI } from '../../api';
 import { Card, PageLoader, Modal } from '../../components/common';
+import { errMsg, nameOf } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -15,8 +16,9 @@ export default function TimetablePage() {
   const [loading, setLoading] = useState(false);
   const [modal, setModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [teachers, setTeachers] = useState([]);
   const [slotForm, setSlotForm] = useState({
-    day: 'Monday', startTime: '', endTime: '', subject: '', teacherName: '', isBreak: false, breakLabel: ''
+    day: 'Monday', startTime: '', endTime: '', subject: '', teacherId: '', isBreak: false, breakLabel: ''
   });
 
   useEffect(() => {
@@ -24,6 +26,8 @@ export default function TimetablePage() {
       .then(r => setClasses(r.data.data.classes || []))
       .catch(() => toast.error('Failed to load classes'));
   }, [school]);
+
+  useEffect(() => { teacherAPI.getAll({ limit: 500 }).then(r => setTeachers(r.data.data.teachers || [])).catch(() => {}); }, []);
 
   const loadTimetable = async () => {
     if (!selectedClass) return;
@@ -40,25 +44,6 @@ export default function TimetablePage() {
   };
 
   useEffect(() => { loadTimetable(); }, [selectedClass, selectedSection]);
-
-  // Build a flat list of slots from the schedule[] structure the DB returns
-  const buildSlotsFromSchedule = (schedule = []) => {
-    const flat = [];
-    schedule.forEach(dayObj => {
-      (dayObj.periods || []).forEach(period => {
-        flat.push({
-          day: dayObj.day,
-          startTime: period.startTime,
-          endTime: period.endTime,
-          subject: period.isBreak ? (period.breakLabel || 'Break') : period.subject,
-          teacherName: period.teacherName || '',
-          isBreak: !!period.isBreak,
-          periodNumber: period.periodNumber
-        });
-      });
-    });
-    return flat.sort((a, b) => a.startTime?.localeCompare(b.startTime));
-  };
 
   const handleAddSlot = async () => {
     if (!slotForm.isBreak && (!slotForm.startTime || !slotForm.endTime || !slotForm.subject)) {
@@ -82,7 +67,7 @@ export default function TimetablePage() {
         startTime: slotForm.startTime,
         endTime: slotForm.endTime,
         subject: slotForm.isBreak ? '' : slotForm.subject,
-        teacherName: slotForm.teacherName || '',
+        teacherId: (!slotForm.isBreak && slotForm.teacherId) || undefined,
         isBreak: !!slotForm.isBreak,
         breakLabel: slotForm.isBreak ? (slotForm.breakLabel || 'Break') : ''
       };
@@ -107,10 +92,22 @@ export default function TimetablePage() {
 
       toast.success('Slot added!');
       setModal(false);
-      setSlotForm({ day: 'Monday', startTime: '', endTime: '', subject: '', teacherName: '', isBreak: false, breakLabel: '' });
+      // Ready for the next period: same day, starting where this one ended
+      setSlotForm(f => ({ ...f, startTime: f.endTime, endTime: '', subject: '', teacherId: '', isBreak: false, breakLabel: '' }));
       loadTimetable();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed to save slot'); }
     finally { setSaving(false); }
+  };
+
+  const removePeriod = async (day, period) => {
+    if (!window.confirm(`Remove ${period.isBreak ? period.breakLabel || 'break' : period.subject} on ${day} at ${period.startTime}?`)) return;
+    try {
+      await timetableAPI.create({
+        classId: selectedClass, section: selectedSection || undefined, academicYear: school?.currentAcademicYear,
+        schedule: timetable.schedule.map(d => (d.day === day ? { ...d, periods: d.periods.filter(p => p._id !== period._id) } : d))
+      });
+      loadTimetable();
+    } catch (err) { toast.error(errMsg(err)); }
   };
 
   const classDef = classes.find(c => c._id === selectedClass);
@@ -137,7 +134,7 @@ export default function TimetablePage() {
           <div className="form-group" style={{ flex: 1 }}>
             <label className="form-label">Class</label>
             <select className="form-select" value={selectedClass}
-              onChange={e => { setSelectedClass(e.target.value); setSelectedSection(''); }}>
+              onChange={e => { setSelectedClass(e.target.value); setSelectedSection(classes.find(c => c._id === e.target.value)?.sections?.[0] || ''); }}>
               <option value="">Select Class</option>
               {classes.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
             </select>
@@ -145,7 +142,7 @@ export default function TimetablePage() {
           <div className="form-group" style={{ flex: 1 }}>
             <label className="form-label">Section</label>
             <select className="form-select" value={selectedSection} onChange={e => setSelectedSection(e.target.value)}>
-              <option value="">All Sections</option>
+              <option value="">Whole class (no section)</option>
               {(classDef?.sections || []).map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
@@ -183,6 +180,7 @@ export default function TimetablePage() {
                     {period.teacherName && (
                       <div style={{ fontSize: '0.7rem', color: 'var(--gray-400)' }}>{period.teacherName}</div>
                     )}
+                    <button className="btn btn-ghost btn-sm" style={{ fontSize: '0.7rem', padding: '2px 6px', marginTop: 4 }} onClick={() => removePeriod(day, period)}>Remove</button>
                   </div>
                 ))}
               </div>
@@ -227,9 +225,14 @@ export default function TimetablePage() {
           ) : (
             <div className="form-group" style={{ gridColumn: '1/-1' }}>
               <label className="form-label">Subject *</label>
-              <input className="form-input" value={slotForm.subject}
-                onChange={e => setSlotForm(f => ({ ...f, subject: e.target.value }))}
+              <input className="form-input" value={slotForm.subject} list="class-subjects"
+                onChange={e => {
+                  // A subject from the Classes page brings its teacher along
+                  const found = classDef?.subjects?.find(x => x.name === e.target.value);
+                  setSlotForm(f => ({ ...f, subject: e.target.value, ...(found?.teacherId && { teacherId: found.teacherId }) }));
+                }}
                 placeholder="Mathematics" />
+              <datalist id="class-subjects">{(classDef?.subjects || []).map(x => <option key={x.name} value={x.name} />)}</datalist>
             </div>
           )}
 
@@ -246,10 +249,12 @@ export default function TimetablePage() {
 
           {!slotForm.isBreak && (
             <div className="form-group" style={{ gridColumn: '1/-1' }}>
-              <label className="form-label">Teacher Name (optional)</label>
-              <input className="form-input" value={slotForm.teacherName}
-                onChange={e => setSlotForm(f => ({ ...f, teacherName: e.target.value }))}
-                placeholder="Optional" />
+              <label className="form-label">Teacher</label>
+              <select className="form-select" value={slotForm.teacherId}
+                onChange={e => setSlotForm(f => ({ ...f, teacherId: e.target.value }))}>
+                <option value="">Not set</option>
+                {teachers.map(t => <option key={t._id} value={t._id}>{nameOf(t)}</option>)}
+              </select>
             </div>
           )}
         </div>

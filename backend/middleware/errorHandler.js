@@ -11,7 +11,9 @@ const handleCastErrorDB = (err) => {
 const handleDuplicateFieldsDB = (err) => {
   const field = Object.keys(err.keyValue || {})[0];
   const value = err.keyValue ? err.keyValue[field] : 'unknown';
-  const message = `Duplicate value for field '${field}': '${value}'. Please use a different value.`;
+  const message = field === 'email'
+    ? `The email ${value} is already used by another account.`
+    : `${field || 'This value'} "${value}" already exists. Please use a different value.`;
   return { statusCode: 400, message };
 };
 
@@ -82,6 +84,12 @@ const errorHandler = (err, req, res, next) => {
     errors = e.errors;
   }
 
+  // Two people saved the same record at the same time
+  if (err.name === 'VersionError') {
+    statusCode = 409;
+    message = 'This record was just changed by someone else. Refresh and try again.';
+  }
+
   // JWT errors
   if (err.name === 'JsonWebTokenError') {
     const e = handleJWTError();
@@ -100,6 +108,8 @@ const errorHandler = (err, req, res, next) => {
     statusCode = e.statusCode;
     message = e.message;
   }
+
+  if (statusCode >= 500 && process.env.NODE_ENV === 'production') message = 'Something went wrong. Please try again.';
 
   // Send response
   const response = {

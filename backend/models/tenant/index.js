@@ -10,6 +10,9 @@ const {
   TimetableModel, ExpenseModel, ScholarshipModel
 } = require('./Misc');
 const NotificationModel = require('./Notification');
+const {
+  EnquiryModel, CalendarModel, BookModel, BookIssueModel, TransportRouteModel, ReceiptModel
+} = require('./Operations');
 
 /**
  * Register all tenant models on a given Mongoose connection.
@@ -32,7 +35,13 @@ const getTenantModels = (connection) => {
     Timetable: TimetableModel(connection),
     Expense: ExpenseModel(connection),
     Scholarship: ScholarshipModel(connection),
-    Notification: NotificationModel(connection)
+    Notification: NotificationModel(connection),
+    Enquiry: EnquiryModel(connection),
+    CalendarEvent: CalendarModel(connection),
+    Book: BookModel(connection),
+    BookIssue: BookIssueModel(connection),
+    TransportRoute: TransportRouteModel(connection),
+    Receipt: ReceiptModel(connection)
   };
 };
 

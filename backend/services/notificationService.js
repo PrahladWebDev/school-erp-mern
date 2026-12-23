@@ -91,11 +91,11 @@ function pushRealtime(notification, { recipientRoles, recipientIds, schoolId }) 
  * Resolve global User ids (students + their guardians) for all active
  * students belonging to a class.
  */
-async function resolveClassRecipients(tenantDb, classId, { students = true, guardians = true } = {}) {
+async function resolveClassRecipients(tenantDb, classId, { students = true, guardians = true, section } = {}) {
   try {
     if (!classId) return [];
     const { Student } = tenantDb;
-    const list = await Student.find({ class: classId, status: 'active' })
+    const list = await Student.find({ class: classId, status: 'active', ...(section && { section }) })
       .select('userId guardians')
       .lean();
     return collectIds(list, students, guardians);

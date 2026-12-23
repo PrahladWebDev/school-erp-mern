@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchClasses } from '../../store/slices/classSlice';
-import { studentAPI, classAPI } from '../../api';
+import { studentAPI } from '../../api';
 import { PageLoader, EmptyState, Avatar } from '../../components/common';
 import toast from 'react-hot-toast';
 
@@ -30,7 +30,7 @@ export default function StudentPromotionPage() {
   const [result, setResult] = useState(null);
 
   useEffect(() => {
-    dispatch(fetchClasses({}));
+    dispatch(fetchClasses({ academicYear: 'all' })); // both the old and the new session
     // Default new academic year to next year
     const currentYear = school?.currentAcademicYear || `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`;
     const [start, end] = currentYear.split('-').map(Number);
@@ -44,6 +44,9 @@ export default function StudentPromotionPage() {
     return a.name.localeCompare(b.name);
   });
 
+  const currentYear = school?.currentAcademicYear;
+  const fromClasses = sortedClasses.filter(c => c.academicYear === currentYear);
+  const toClasses = sortedClasses.filter(c => c.academicYear === newAcademicYear.trim());
   const fromClass = classes.find(c => c._id === fromClassId);
   const toClass = classes.find(c => c._id === toClassId);
 
@@ -61,7 +64,7 @@ export default function StudentPromotionPage() {
     if (!cls) return;
     // Find class with numericName = cls.numericName + 1
     if (cls.numericName != null) {
-      const next = sortedClasses.find(c => c.numericName === cls.numericName + 1);
+      const next = toClasses.find(c => c.numericName === cls.numericName + 1);
       if (next) setToClassId(next._id);
     }
   };
@@ -76,7 +79,7 @@ export default function StudentPromotionPage() {
         classId: fromClassId,
         section: fromSection || undefined,
         status: 'active',
-        limit: 200,
+        limit: 500, academicYear: currentYear,
       });
       const list = data.data?.students || data.data || [];
       setStudents(list);
@@ -87,7 +90,7 @@ export default function StudentPromotionPage() {
     } finally {
       setLoadingStudents(false);
     }
-  }, [fromClassId, fromSection]);
+  }, [fromClassId, fromSection, currentYear]);
 
   const toggleStudent = (id) => {
     setSelected(prev =>
@@ -116,7 +119,7 @@ export default function StudentPromotionPage() {
         newAcademicYear: newAcademicYear.trim(),
       });
       setResult({
-        count: selected.length,
+        count: data.data?.promoted ?? selected.length,
         fromClass: fromClass?.name,
         toClass: toClass?.name,
         fromSection,
@@ -201,8 +204,8 @@ export default function StudentPromotionPage() {
                 <label className="form-label">From Class <span style={{ color: 'var(--danger)' }}>*</span></label>
                 <select className="form-select" value={fromClassId} onChange={e => handleFromClassChange(e.target.value)}>
                   <option value="">— Select current class —</option>
-                  {sortedClasses.map(c => (
-                    <option key={c._id} value={c._id}>{c.name}</option>
+                  {fromClasses.map(c => (
+                    <option key={c._id} value={c._id}>{c.name} ({c.academicYear})</option>
                   ))}
                 </select>
               </div>
@@ -221,10 +224,15 @@ export default function StudentPromotionPage() {
                 <label className="form-label">To Class <span style={{ color: 'var(--danger)' }}>*</span></label>
                 <select className="form-select" value={toClassId} onChange={e => { setToClassId(e.target.value); setToSection(''); }}>
                   <option value="">— Select target class —</option>
-                  {sortedClasses.map(c => (
-                    <option key={c._id} value={c._id}>{c.name}</option>
+                  {toClasses.map(c => (
+                    <option key={c._id} value={c._id}>{c.name} ({c.academicYear})</option>
                   ))}
                 </select>
+                {!toClasses.length && (
+                  <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: 'var(--danger)' }}>
+                    No classes exist for {newAcademicYear}. <Link to="/admin/classes">Copy this year's classes</Link> first.
+                  </p>
+                )}
                 {fromClass && toClass && (
                   <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: 'var(--success)' }}>
                     ✓ {fromClass.name} → {toClass.name}
@@ -247,7 +255,7 @@ export default function StudentPromotionPage() {
                 <input
                   className="form-input"
                   value={newAcademicYear}
-                  onChange={e => setNewAcademicYear(e.target.value)}
+                  onChange={e => { setNewAcademicYear(e.target.value); setToClassId(''); }}
                   placeholder="e.g. 2025-2026"
                 />
               </div>

@@ -5,6 +5,8 @@ const { logger } = require('../utils/logger');
 
 // Store tenant connections in memory
 const tenantConnections = new Map();
+// Connections being opened right now, so parallel first requests share one
+const pendingConnections = new Map();
 
 // ─── Global DB Connection ──────────────────────────────────────────────────────
 const connectGlobalDB = async () => {
@@ -25,6 +27,7 @@ const connectGlobalDB = async () => {
 
 // ─── Tenant DB Connection (per school) ────────────────────────────────────────
 const getTenantConnection = async (schoolId, dbUri) => {
+  schoolId = String(schoolId);
   // Check cache first
   if (tenantConnections.has(schoolId)) {
     const cached = tenantConnections.get(schoolId);
@@ -34,22 +37,35 @@ const getTenantConnection = async (schoolId, dbUri) => {
     tenantConnections.delete(schoolId);
   }
 
+  if (pendingConnections.has(schoolId)) return pendingConnections.get(schoolId);
+  const opening = openTenantConnection(schoolId, dbUri).finally(() => pendingConnections.delete(schoolId));
+  pendingConnections.set(schoolId, opening);
+  return opening;
+};
+
+const openTenantConnection = async (schoolId, dbUri) => {
   try {
     const conn = await mongoose.createConnection(dbUri, {
       maxPoolSize: 5,
       serverSelectionTimeoutMS: 5000,
       socketTimeoutMS: 45000,
       family: 4
-    });
+    }).asPromise();
 
+    // Repair data written by older versions before the models are used
+    const { runTenantMigrations } = require('../utils/tenantMigrations');
+    await runTenantMigrations(conn, schoolId);
+
+    const dropFromCache = () => {
+      if (tenantConnections.get(schoolId) === conn) tenantConnections.delete(schoolId);
+    };
     conn.on('error', (err) => {
       logger.error(`Tenant DB ${schoolId} error:`, err);
-      tenantConnections.delete(schoolId);
+      dropFromCache();
     });
-
     conn.on('disconnected', () => {
       logger.warn(`Tenant DB ${schoolId} disconnected`);
-      tenantConnections.delete(schoolId);
+      dropFromCache();
     });
 
     tenantConnections.set(schoolId, conn);

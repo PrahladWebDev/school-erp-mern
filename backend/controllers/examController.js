@@ -3,183 +3,234 @@
 const AppError = require('../utils/AppError');
 const pdfService = require('../services/pdfService');
 const { notify, resolveStudentRecipients } = require('../services/notificationService');
+const { assertStudentAccess, ownStudentIds, isAdmin, isStaff } = require('../utils/access');
+const { pick, round2, fullName } = require('../utils/helpers');
+const { gradeFor } = require('../utils/results');
+const { dayKey, todayKey } = require('../utils/dates');
 
-// ─── Helper: compute status from dates ────────────────────────────────────────
-function computeStatus(exam) {
+// Status follows the exam dates
+const computeStatus = (exam) => {
   if (exam.status === 'cancelled') return 'cancelled';
   if (exam.isResultPublished) return 'completed';
-  const now = new Date();
-  const start = exam.startDate ? new Date(exam.startDate) : null;
-  const end = exam.endDate ? new Date(exam.endDate) : null;
-  if (!start) return exam.status;
-  // Normalize to date only
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const s = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  const e = end ? new Date(end.getFullYear(), end.getMonth(), end.getDate()) : s;
-  if (today < s) return 'upcoming';
-  if (today > e) return 'completed';
-  return 'ongoing';
-}
+  if (!exam.startDate) return exam.status;
+  const today = todayKey();
+  const start = dayKey(exam.startDate);
+  const end = exam.endDate ? dayKey(exam.endDate) : start;
+  if (today < start) return 'upcoming';
+  return today > end ? 'completed' : 'ongoing';
+};
+
+const FIELDS = ['name', 'examType', 'academicYear', 'classId', 'startDate', 'endDate', 'subjects', 'gradingSystem', 'status'];
+
+const checkExam = async (req, body) => {
+  if (body.subjects) {
+    if (!body.subjects.length) throw new AppError('Add at least one subject', 400);
+    const names = new Set();
+    for (const s of body.subjects) {
+      const name = s.subjectName?.trim();
+      if (!name) throw new AppError('Every subject needs a name', 400);
+      if (names.has(name.toLowerCase())) throw new AppError(`${name} is added twice`, 400);
+      names.add(name.toLowerCase());
+      s.subjectName = name;
+      if (!(Number(s.maxMarks) > 0)) throw new AppError(`Enter maximum marks for ${name}`, 400);
+      if (!(Number(s.passMarks) >= 0) || Number(s.passMarks) > Number(s.maxMarks)) throw new AppError(`Pass marks for ${name} must be between 0 and ${s.maxMarks}`, 400);
+      if (s.examDate === '') delete s.examDate;
+    }
+  }
+  ['startDate', 'endDate'].forEach(k => { if (body[k] === '') delete body[k]; });
+  if (body.startDate && body.endDate && new Date(body.endDate) < new Date(body.startDate)) throw new AppError('End date is before the start date', 400);
+  if (body.classId) {
+    const cls = await req.tenantDb.Class.findById(body.classId).lean();
+    if (!cls) throw new AppError('Class not found', 404);
+    body.className = cls.name;
+  }
+  return body;
+};
 
 const createExam = async (req, res, next) => {
   try {
     const { Exam } = req.tenantDb;
-    const exam = await Exam.create({ ...req.body, createdBy: req.user._id });
+    const body = await checkExam(req, pick(req.body, FIELDS));
+    if (!body.classId) return next(new AppError('Select a class', 400));
+    if (!body.subjects) return next(new AppError('Add at least one subject', 400));
+    const exam = await Exam.create({
+      ...body, academicYear: body.academicYear || req.school.currentAcademicYear, createdBy: req.user._id
+    });
     res.status(201).json({ success: true, message: 'Exam created', data: { exam } });
   } catch (err) { next(err); }
 };
 
 const getAllExams = async (req, res, next) => {
   try {
-    const { Exam } = req.tenantDb;
+    const { Exam, Student, Result } = req.tenantDb;
     const { academicYear, classId, examType, status } = req.query;
     const filter = {};
     if (academicYear) filter.academicYear = academicYear;
     if (classId) filter.classId = classId;
     if (examType) filter.examType = examType;
-    if (status) filter.status = status;
 
-    const rawExams = await Exam.find(filter)
-      .populate('classId', 'name')
-      .sort({ startDate: -1 })
-      .lean();
+    // Students and parents see their own class's exams
+    const ids = await ownStudentIds(req);
+    if (ids) filter.classId = { $in: await Student.distinct('class', { _id: { $in: ids } }) };
 
-    // Auto-update status based on dates
-    const exams = await Promise.all(rawExams.map(async (e) => {
-      const computedStatus = computeStatus(e);
-      if (computedStatus !== e.status && e.status !== 'cancelled') {
-        await Exam.findByIdAndUpdate(e._id, { status: computedStatus });
-        return { ...e, status: computedStatus };
-      }
-      return e;
+    const rows = await Exam.find(filter).populate('classId', 'name').sort({ startDate: -1, createdAt: -1 }).lean();
+    const entered = ids ? [] : await Result.aggregate([
+      { $match: { examId: { $in: rows.map(e => e._id) } } }, { $group: { _id: '$examId', n: { $sum: 1 } } }
+    ]);
+    const n = new Map(entered.map(e => [String(e._id), e.n]));
+    let exams = rows.map(e => ({
+      ...e, status: computeStatus(e), className: e.classId?.name || e.className, resultsEntered: n.get(String(e._id)) || 0
     }));
-
+    if (status) exams = exams.filter(e => e.status === status);
     res.json({ success: true, data: { exams } });
   } catch (err) { next(err); }
 };
 
 const getExamById = async (req, res, next) => {
   try {
-    const { Exam } = req.tenantDb;
-    const exam = await Exam.findById(req.params.id).populate('classId', 'name sections');
+    const { Exam, Student } = req.tenantDb;
+    const exam = await Exam.findById(req.params.id).populate('classId', 'name sections').lean();
     if (!exam) return next(new AppError('Exam not found', 404));
-    // Recompute status
-    const computedStatus = computeStatus(exam.toObject());
-    if (computedStatus !== exam.status && exam.status !== 'cancelled') {
-      exam.status = computedStatus;
-      await exam.save();
-    }
+    const ids = await ownStudentIds(req);
+    if (ids && !await Student.exists({ _id: { $in: ids }, class: exam.classId?._id })) return next(new AppError('Exam not found', 404));
+    exam.status = computeStatus(exam);
     res.json({ success: true, data: { exam } });
   } catch (err) { next(err); }
 };
 
 const updateExam = async (req, res, next) => {
   try {
-    const { Exam } = req.tenantDb;
-    const exam = await Exam.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    const { Exam, Result } = req.tenantDb;
+    const exam = await Exam.findById(req.params.id);
     if (!exam) return next(new AppError('Exam not found', 404));
+    const body = await checkExam(req, pick(req.body, FIELDS));
+    if ((body.classId && String(body.classId) !== String(exam.classId)) || body.subjects) {
+      const locked = await Result.exists({ examId: exam._id });
+      if (locked) {
+        if (body.classId && String(body.classId) !== String(exam.classId)) return next(new AppError('Marks are already entered, so the class cannot change', 400));
+        const same = (a, b) => a.length === b.length && a.every((s, i) => s.subjectName === b[i].subjectName && Number(s.maxMarks) === b[i].maxMarks && Number(s.passMarks) === b[i].passMarks);
+        if (body.subjects && !same(body.subjects, exam.subjects)) return next(new AppError('Marks are already entered, so only subject dates and times can change', 400));
+      }
+    }
+    exam.set(body);
+    await exam.save();
     res.json({ success: true, message: 'Exam updated', data: { exam } });
   } catch (err) { next(err); }
 };
 
+const deleteExam = async (req, res, next) => {
+  try {
+    const { Exam, Result } = req.tenantDb;
+    if (await Result.exists({ examId: req.params.id })) return next(new AppError('Marks are already entered. Cancel the exam instead.', 400));
+    const exam = await Exam.findByIdAndDelete(req.params.id);
+    if (!exam) return next(new AppError('Exam not found', 404));
+    res.json({ success: true, message: 'Exam deleted' });
+  } catch (err) { next(err); }
+};
+
+/**
+ * Subjects this user may enter marks for. Admin and class teacher: all.
+ * Subject teacher: only the subjects set for them on the Classes page.
+ */
+const allowedSubjects = async (req, exam) => {
+  const all = exam.subjects.map(s => s.subjectName);
+  if (isAdmin(req.user)) return all;
+  const cls = await req.tenantDb.Class.findById(exam.classId?._id || exam.classId).lean();
+  const me = String(req.user.profileId);
+  if (!cls) return [];
+  if (String(cls.classTeacher) === me) return all;
+  const mine = cls.subjects.filter(s => String(s.teacherId) === me).map(s => s.name.toLowerCase());
+  return all.filter(s => mine.includes(s.toLowerCase()));
+};
+
+// ─── @GET /api/exams/:examId/marks — sheet with students and saved marks ──────
+const getMarksSheet = async (req, res, next) => {
+  try {
+    const { Exam, Student, Result } = req.tenantDb;
+    const exam = await Exam.findById(req.params.examId).populate('classId', 'name').lean();
+    if (!exam) return next(new AppError('Exam not found', 404));
+    const results = await Result.find({ examId: exam._id }).lean();
+    // Current students, plus any who already have marks but moved class since
+    const students = await Student.find({
+      $or: [
+        { class: exam.classId?._id, status: 'active', academicYear: exam.academicYear },
+        { _id: { $in: results.map(r => r.studentId) } }
+      ]
+    }).select('firstName lastName admissionNumber rollNumber section').collation({ locale: 'en', numericOrdering: true }).sort({ section: 1, rollNumber: 1 }).lean();
+    exam.status = computeStatus(exam);
+    res.json({ success: true, data: { exam, students, results, editableSubjects: await allowedSubjects(req, exam) } });
+  } catch (err) { next(err); }
+};
+
+const updateRanks = async (Result, examId) => {
+  const rows = await Result.find({ examId, result: { $in: ['pass', 'fail'] } }).select('obtainedPercentage').sort({ obtainedPercentage: -1 }).lean();
+  let rank = 0;
+  const ops = rows.map((r, i) => {
+    if (i === 0 || r.obtainedPercentage !== rows[i - 1].obtainedPercentage) rank = i + 1; // equal marks share a rank
+    return { updateOne: { filter: { _id: r._id }, update: { $set: { rank } } } };
+  });
+  await Result.updateMany({ examId, result: { $nin: ['pass', 'fail'] } }, { $unset: { rank: 1 } });
+  if (ops.length) await Result.bulkWrite(ops);
+};
+
 // ─── Enter Marks ───────────────────────────────────────────────────────────────
-// Accepts both formats:
-//   { results: [{ studentId, marks: [{subjectName,marksObtained,maxMarks,passMarks}] }] }
-//   { marks:   [{ studentId, subjectMarks: [...] }] }  (sent by admin/teacher UI)
+// { results: [{ studentId, marks: [{ subjectName, marksObtained, isAbsent }] }] }
+// Blank marks stay blank (pending). Max/pass marks always come from the exam.
 const enterMarks = async (req, res, next) => {
   try {
     const { Result, Exam, Student } = req.tenantDb;
-    const { examId } = req.params;
+    const rows = req.body.results || (req.body.marks || []).map(m => ({ studentId: m.studentId, marks: m.subjectMarks }));
+    if (!Array.isArray(rows) || !rows.length) return next(new AppError('No results data provided', 400));
 
-    // Normalise payload
-    let resultsArr = req.body.results;
-    if (!resultsArr && req.body.marks) {
-      // Admin/teacher UI format: { marks: [{ studentId, subjectMarks }] }
-      resultsArr = req.body.marks.map(m => ({
-        studentId: m.studentId,
-        marks: (m.subjectMarks || []).map(s => ({
-          subjectName: s.subjectName,
-          marksObtained: s.marksObtained,
-          maxMarks: s.maxMarks,
-          passMarks: s.passMarks
-        }))
-      }));
-    }
-
-    if (!resultsArr || !Array.isArray(resultsArr)) {
-      return next(new AppError('No results data provided', 400));
-    }
-
-    const exam = await Exam.findById(examId);
+    const exam = await Exam.findById(req.params.examId).lean();
     if (!exam) return next(new AppError('Exam not found', 404));
+    if (computeStatus(exam) === 'cancelled') return next(new AppError('This exam is cancelled', 400));
+    const allowed = await allowedSubjects(req, exam);
+    if (!allowed.length) return next(new AppError('You are not assigned to this class. Ask the admin to set your subject on the Classes page.', 403));
+    if (exam.isResultPublished && !isAdmin(req.user)) return next(new AppError('Results are published. Only the admin can change marks now.', 403));
 
-    const savedResults = await Promise.all(
-      resultsArr.map(async (r) => {
-        const student = await Student.findById(r.studentId)
-          .populate('class', 'name')
-          .lean();
-        if (!student) return null;
+    const students = new Map((await Student.find({ _id: { $in: rows.map(r => r.studentId) } }).populate('class', 'name').lean()).map(s => [String(s._id), s]));
+    const existing = new Map((await Result.find({ examId: exam._id })).map(r => [String(r.studentId), r]));
 
-        // Calculate grade per subject
-        const marksWithGrade = r.marks.map(m => {
-          const pct = m.maxMarks > 0 ? (m.marksObtained / m.maxMarks) * 100 : 0;
-          const gradeEntry = exam.gradingSystem
-            .sort((a, b) => b.minPercentage - a.minPercentage)
-            .find(g => pct >= g.minPercentage);
-          return { ...m, grade: gradeEntry?.grade || 'F' };
-        });
-
-        return Result.findOneAndUpdate(
-          { examId, studentId: r.studentId },
-          {
-            examId,
-            examName: exam.name,
-            examType: exam.examType,
-            studentId: r.studentId,
-            studentName: `${student.firstName} ${student.lastName || ''}`.trim(),
-            admissionNumber: student.admissionNumber,
-            classId: student.class._id,
-            className: student.class.name,
-            section: student.section,
-            academicYear: exam.academicYear,
-            rollNumber: student.rollNumber,
-            marks: marksWithGrade,
-            enteredBy: req.user._id,
-            enteredByName: req.user.name || req.user.firstName || 'Unknown',
-            enteredByRole: req.user.role,
-            enteredAt: new Date()
-          },
-          { upsert: true, new: true, runValidators: true }
-        );
-      })
-    );
-
-    // Calculate ranks
-    const classResults = await Result.find({ examId }).sort({ obtainedPercentage: -1 });
-    await Promise.all(
-      classResults.map((r, idx) =>
-        Result.findByIdAndUpdate(r._id, { rank: idx + 1 })
-      )
-    );
-
-    // Assign overall grade
-    for (const result of savedResults.filter(Boolean)) {
-      const gradeEntry = exam.gradingSystem
-        .sort((a, b) => b.minPercentage - a.minPercentage)
-        .find(g => result.obtainedPercentage >= g.minPercentage);
-      await Result.findByIdAndUpdate(result._id, { grade: gradeEntry?.grade || 'F' });
+    // Check every row first, so a typing mistake saves nothing
+    const work = [];
+    for (const row of rows) {
+      const student = students.get(String(row.studentId));
+      if (!student) return next(new AppError('Student not found', 404));
+      const old = existing.get(String(student._id));
+      if (!old && String(student.class?._id) !== String(exam.classId)) return next(new AppError(`${fullName(student)} is not in this exam's class`, 400));
+      const sent = new Map((row.marks || []).map(m => [m.subjectName, m]));
+      const marks = exam.subjects.map(sub => {
+        const prev = old?.marks.find(m => m.subjectName === sub.subjectName);
+        const m = allowed.includes(sub.subjectName) ? sent.get(sub.subjectName) : undefined;
+        const base = { subjectName: sub.subjectName, subjectCode: sub.subjectCode, maxMarks: sub.maxMarks, passMarks: sub.passMarks };
+        if (!m) return { ...base, marksObtained: prev?.marksObtained ?? null, isAbsent: !!prev?.isAbsent, grade: prev?.grade };
+        if (m.isAbsent) return { ...base, marksObtained: 0, isAbsent: true, grade: 'AB' };
+        if (m.marksObtained === '' || m.marksObtained === null || m.marksObtained === undefined) return { ...base, marksObtained: null, isAbsent: false };
+        const value = Number(m.marksObtained);
+        if (!(value >= 0) || value > sub.maxMarks) {
+          throw new AppError(`${fullName(student)}: ${sub.subjectName} marks must be between 0 and ${sub.maxMarks}`, 400);
+        }
+        return { ...base, marksObtained: value, isAbsent: false, grade: value < sub.passMarks ? 'F' : gradeFor(exam.gradingSystem, value / sub.maxMarks * 100) };
+      });
+      if (!old && marks.every(m => m.marksObtained === null && !m.isAbsent)) continue; // nothing typed yet
+      work.push({ student, old, marks });
     }
 
-    // Mark exam as completed if was upcoming/ongoing
-    if (exam.status === 'upcoming' || exam.status === 'ongoing') {
-      await Exam.findByIdAndUpdate(examId, { status: 'completed' });
-    }
+    await Promise.all(work.map(({ student, old, marks }) => {
+      const doc = old || new Result({ examId: exam._id, studentId: student._id, classId: exam.classId, className: student.class?.name, section: student.section, rollNumber: student.rollNumber });
+      doc.set({
+        examName: exam.name, examType: exam.examType, academicYear: exam.academicYear,
+        studentName: fullName(student), admissionNumber: student.admissionNumber,
+        marks, isPublished: !!exam.isResultPublished,
+        enteredBy: req.user._id, enteredByName: req.user.name, enteredByRole: req.user.role, enteredAt: new Date()
+      });
+      doc.$locals.gradingSystem = exam.gradingSystem;
+      return doc.save();
+    }));
+    await updateRanks(Result, exam._id);
 
-    res.json({
-      success: true,
-      message: `Marks entered for ${savedResults.filter(Boolean).length} students by ${req.user.role}`,
-      data: { count: savedResults.filter(Boolean).length, enteredBy: req.user.name || req.user.role }
-    });
+    res.json({ success: true, message: `Marks saved for ${work.length} students`, data: { count: work.length } });
   } catch (err) { next(err); }
 };
 
@@ -191,52 +242,54 @@ const getResults = async (req, res, next) => {
     const filter = {};
     if (examId) filter.examId = examId;
     if (classId) filter.classId = classId;
-    if (studentId) filter.studentId = studentId;
     if (academicYear) filter.academicYear = academicYear;
-
+    if (studentId) {
+      await assertStudentAccess(req, studentId);
+      filter.studentId = studentId;
+    }
+    const ids = await ownStudentIds(req);
+    if (ids) {
+      if (!studentId) filter.studentId = { $in: ids };
+      filter.isPublished = true; // never show unpublished marks outside the staff
+    }
     const results = await Result.find(filter)
-      .populate('examId', 'name examType gradingSystem')
-      .sort({ rank: 1, obtainedPercentage: -1 })
-      .lean();
-
+      .populate('examId', 'name examType gradingSystem startDate')
+      .sort(studentId ? { createdAt: -1 } : { rank: 1, studentName: 1 }).limit(2000).lean();
+    // Rows without a rank (pending/absent) go last
+    if (!studentId) results.sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9));
     res.json({ success: true, data: { results, total: results.length } });
   } catch (err) { next(err); }
 };
 
-// ─── Publish Results ───────────────────────────────────────────────────────────
+// ─── Publish / unpublish ───────────────────────────────────────────────────────
 const publishResults = async (req, res, next) => {
   try {
     const { Result, Exam } = req.tenantDb;
-    const { examId } = req.params;
+    const exam = await Exam.findById(req.params.examId);
+    if (!exam) return next(new AppError('Exam not found', 404));
+    const results = await Result.find({ examId: exam._id }).select('studentId result').lean();
 
-    const [exam] = await Promise.all([
-      Exam.findById(examId).select('name').lean(),
-      Result.updateMany({ examId }, { isPublished: true }),
-      Exam.findByIdAndUpdate(examId, {
-        isResultPublished: true,
-        publishedAt: new Date(),
-        status: 'completed'
-      })
-    ]);
+    if (req.body.publish === false) {
+      await Result.updateMany({ examId: exam._id }, { isPublished: false });
+      exam.set({ isResultPublished: false, publishedAt: undefined });
+      await exam.save();
+      return res.json({ success: true, message: 'Results hidden from students and parents' });
+    }
 
-    const results = await Result.find({ examId }).select('studentId').lean();
-    const recipientIds = await resolveStudentRecipients(
-      req.tenantDb,
-      results.map(r => r.studentId),
-      { students: true, guardians: true }
-    );
+    if (!results.length) return next(new AppError('Enter marks before publishing', 400));
+    const pending = results.filter(r => r.result === 'pending').length;
+    if (pending) return next(new AppError(`${pending} student(s) still have blank marks. Fill them or mark them absent first.`, 400));
 
+    await Result.updateMany({ examId: exam._id }, { isPublished: true });
+    exam.set({ isResultPublished: true, publishedAt: new Date(), status: 'completed' });
+    await exam.save();
+
+    const recipientIds = await resolveStudentRecipients(req.tenantDb, results.map(r => r.studentId), { students: true, guardians: true });
     await notify(req.tenantDb, {
-      title: 'Exam Results Published',
-      message: `Results for ${exam?.name || 'the exam'} have been published. Check your report card.`,
-      type: 'exam',
-      recipientIds,
-      relatedId: examId,
-      createdBy: req.user._id,
-      createdByName: req.user.name,
-      schoolId: req.schoolId
+      title: 'Exam Results Published', message: `Results for ${exam.name} have been published. Check your report card.`,
+      type: 'exam', recipientIds, relatedId: exam._id,
+      createdBy: req.user._id, createdByName: req.user.name, schoolId: req.schoolId
     });
-
     res.json({ success: true, message: 'Results published successfully' });
   } catch (err) { next(err); }
 };
@@ -244,35 +297,23 @@ const publishResults = async (req, res, next) => {
 // ─── Report Card PDF ───────────────────────────────────────────────────────────
 const generateReportCard = async (req, res, next) => {
   try {
-    const { Result, Exam } = req.tenantDb;
+    const { Result, Exam, Attendance } = req.tenantDb;
     const { examId, studentId } = req.params;
+    await assertStudentAccess(req, studentId);
+    const [result, exam] = await Promise.all([Result.findOne({ examId, studentId }).lean(), Exam.findById(examId).lean()]);
+    if (!result || !exam || (!isStaff(req.user) && !result.isPublished)) return next(new AppError('Result not found for this student', 404));
 
-    const [result, exam] = await Promise.all([
-      Result.findOne({ examId, studentId })
-        .populate('examId', 'name examType gradingSystem')
-        .lean(),
-      Exam.findById(examId).lean()
-    ]);
+    const registers = await Attendance.find({ 'records.studentId': studentId, academicYear: exam.academicYear }).select('records').lean();
+    const days = registers.map(a => a.records.find(r => String(r.studentId) === studentId).status);
+    const attendance = days.length ? { present: days.filter(s => s === 'present' || s === 'late').length, total: days.length } : null;
 
-    if (!result) return next(new AppError('Result not found for this student', 404));
-    if (!exam) return next(new AppError('Exam not found', 404));
-
-    const reportCardData = {
-      school: req.school,
-      result,
-      exam,
-      gradingSystem: exam.gradingSystem || []
-    };
-
-    const pdfBuffer = await pdfService.generateReportCard(reportCardData);
-
+    const pdf = await pdfService.generateReportCard({ school: req.school, result, exam, gradingSystem: exam.gradingSystem || [], attendance });
     res.set({
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="report-card-${studentId}.pdf"`,
-      'Content-Length': pdfBuffer.length
+      'Content-Disposition': `inline; filename="report-card-${result.admissionNumber}.pdf"`,
+      'Content-Length': pdf.length
     });
-
-    res.send(pdfBuffer);
+    res.send(pdf);
   } catch (err) { next(err); }
 };
 
@@ -280,64 +321,36 @@ const generateReportCard = async (req, res, next) => {
 const getClassResultAnalysis = async (req, res, next) => {
   try {
     const { Result } = req.tenantDb;
-    const { examId } = req.params;
+    const all = await Result.find({ examId: req.params.examId }).lean();
+    if (!all.length) return next(new AppError('No results found for this exam', 404));
 
-    const results = await Result.find({ examId }).lean();
-    if (!results.length) return next(new AppError('No results found for this exam', 404));
+    const by = (k) => all.filter(r => r.result === k).length;
+    const done = all.filter(r => ['pass', 'fail'].includes(r.result));
+    const pcts = done.map(r => r.obtainedPercentage || 0);
+    const gradeDistribution = done.reduce((acc, r) => { if (r.grade) acc[r.grade] = (acc[r.grade] || 0) + 1; return acc; }, {});
 
-    const total = results.length;
-    const passed = results.filter(r => r.result === 'pass').length;
-    const failed = results.filter(r => r.result === 'fail').length;
-    const absent = results.filter(r => r.result === 'absent').length;
-
-    const avgPercentage = results.reduce((s, r) => s + (r.obtainedPercentage || 0), 0) / total;
-    const highest = Math.max(...results.map(r => r.obtainedPercentage || 0));
-    const lowest = Math.min(...results.map(r => r.obtainedPercentage || 0));
-
-    const gradeDistribution = results.reduce((acc, r) => {
-      if (r.grade) acc[r.grade] = (acc[r.grade] || 0) + 1;
-      return acc;
-    }, {});
-
-    // Subject-wise analysis
-    const subjectMap = {};
-    results.forEach(r => {
-      (r.marks || []).forEach(m => {
-        if (!subjectMap[m.subjectName]) {
-          subjectMap[m.subjectName] = { total: 0, sum: 0, pass: 0, fail: 0, maxMarks: m.maxMarks };
-        }
-        if (!m.isAbsent && m.marksObtained !== null) {
-          subjectMap[m.subjectName].total++;
-          subjectMap[m.subjectName].sum += m.marksObtained;
-          if (m.marksObtained >= m.passMarks) subjectMap[m.subjectName].pass++;
-          else subjectMap[m.subjectName].fail++;
-        }
-      });
-    });
-
-    const subjectAnalysis = Object.entries(subjectMap).map(([name, data]) => ({
-      subjectName: name,
-      avgMarks: data.total > 0 ? parseFloat((data.sum / data.total).toFixed(2)) : 0,
-      passCount: data.pass,
-      failCount: data.fail,
-      passPercentage: data.total > 0 ? parseFloat((data.pass / data.total * 100).toFixed(2)) : 0
+    const subjects = {};
+    all.forEach(r => (r.marks || []).forEach(m => {
+      if (m.isAbsent || m.marksObtained === null || m.marksObtained === undefined) return;
+      const s = (subjects[m.subjectName] ||= { n: 0, sum: 0, pass: 0, max: m.maxMarks, high: 0 });
+      s.n++; s.sum += m.marksObtained; s.high = Math.max(s.high, m.marksObtained);
+      if (m.marksObtained >= m.passMarks) s.pass++;
     }));
 
     res.json({
       success: true,
       data: {
-        total, passed, failed, absent,
-        passPercentage: parseFloat((passed / total * 100).toFixed(2)),
-        avgPercentage: parseFloat(avgPercentage.toFixed(2)),
-        highest, lowest,
+        total: all.length, passed: by('pass'), failed: by('fail'), absent: by('absent'), pending: by('pending'),
+        passPercentage: done.length ? round2(by('pass') / done.length * 100) : 0,
+        avgPercentage: pcts.length ? round2(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0,
+        highest: pcts.length ? Math.max(...pcts) : 0, lowest: pcts.length ? Math.min(...pcts) : 0,
         gradeDistribution,
-        subjectAnalysis,
-        toppers: results.slice(0, 5).map(r => ({
-          studentName: r.studentName,
-          rollNumber: r.rollNumber,
-          percentage: r.obtainedPercentage,
-          rank: r.rank,
-          grade: r.grade
+        subjectAnalysis: Object.entries(subjects).map(([subjectName, s]) => ({
+          subjectName, avgMarks: round2(s.sum / s.n), maxMarks: s.max, highest: s.high,
+          passCount: s.pass, failCount: s.n - s.pass, passPercentage: round2(s.pass / s.n * 100)
+        })),
+        toppers: done.sort((a, b) => a.rank - b.rank).slice(0, 5).map(r => ({
+          studentName: r.studentName, rollNumber: r.rollNumber, percentage: r.obtainedPercentage, rank: r.rank, grade: r.grade
         }))
       }
     });
@@ -345,7 +358,6 @@ const getClassResultAnalysis = async (req, res, next) => {
 };
 
 module.exports = {
-  createExam, getAllExams, getExamById, updateExam,
-  enterMarks, getResults, publishResults,
-  generateReportCard, getClassResultAnalysis
+  createExam, getAllExams, getExamById, updateExam, deleteExam, getMarksSheet,
+  enterMarks, getResults, publishResults, generateReportCard, getClassResultAnalysis
 };

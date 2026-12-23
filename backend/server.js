@@ -9,6 +9,7 @@ const mongoSanitize = require('express-mongo-sanitize');
 const rateLimit = require('express-rate-limit');
 const path = require('path');
 const http = require('http');
+const jwt = require('jsonwebtoken');
 
 require('dotenv').config();
 
@@ -40,8 +41,16 @@ const scholarshipRoutes = require('./routes/scholarshipRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const uploadRoutes = require('./routes/uploadRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const enquiryRoutes = require('./routes/enquiryRoutes');
+const calendarRoutes = require('./routes/calendarRoutes');
+const libraryRoutes = require('./routes/libraryRoutes');
+const transportRoutes = require('./routes/transportRoutes');
+const publicRoutes = require('./routes/publicRoutes');
 
 const app = express();
+
+// Behind Nginx: use the visitor's real IP, otherwise every user shares one rate limit
+app.set('trust proxy', 1);
 
 // ─── Security Middleware ───────────────────────────────────────────────────────
 app.use(helmet({
@@ -56,10 +65,17 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'x-school-id', 'x-tenant-id']
 }));
 
-// Rate Limiting
+// Rate limiting. Logged-in users are counted per account, because a whole school
+// usually shares one internet connection. (The older RATE_LIMIT_MAX=100 was too
+// low for a single person using the app, so it is no longer read.)
 const limiter = rateLimit({
-  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX) || 100,
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.API_RATE_LIMIT, 10) || 2000,
+  keyGenerator: (req) => {
+    try {
+      return `user:${jwt.verify((req.headers.authorization || '').split(' ')[1], process.env.JWT_SECRET).id}`;
+    } catch { return req.ip; }
+  },
   message: { success: false, message: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false
@@ -97,6 +113,7 @@ app.get('/health', (req, res) => {
 // ─── API Routes ────────────────────────────────────────────────────────────────
 // Global Routes (no tenant required)
 app.use('/api/auth', authRoutes);
+app.use('/api/public', publicRoutes); // online admission form, no login
 app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/schools', schoolRoutes);
 
@@ -118,6 +135,10 @@ app.use('/api/scholarships', tenantMiddleware, auditMiddleware, scholarshipRoute
 app.use('/api/reports', tenantMiddleware, reportRoutes);
 app.use('/api/upload', tenantMiddleware, uploadRoutes);
 app.use('/api/notifications', tenantMiddleware, auditMiddleware, notificationRoutes);
+app.use('/api/enquiries', tenantMiddleware, auditMiddleware, enquiryRoutes);
+app.use('/api/calendar', tenantMiddleware, auditMiddleware, calendarRoutes);
+app.use('/api/library', tenantMiddleware, auditMiddleware, libraryRoutes);
+app.use('/api/transport', tenantMiddleware, auditMiddleware, transportRoutes);
 
 // ─── 404 Handler ───────────────────────────────────────────────────────────────
 app.all('*', (req, res) => {

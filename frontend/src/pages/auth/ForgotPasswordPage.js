@@ -15,7 +15,7 @@ export default function ForgotPasswordPage() {
     try {
       await authAPI.forgotPassword({ email });
       setSent(true);
-      toast.success('Reset link sent to your email');
+      
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to send reset email');
     } finally {
@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
           <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🔐</div>
           <h2 style={{ fontSize: '1.4rem', fontWeight: 700 }}>Forgot Password</h2>
           <p style={{ color: 'var(--gray-500)', fontSize: '0.875rem', marginTop: 6 }}>
-            Enter your email and we'll send you a reset link
+            Enter your login email to get a reset link
           </p>
         </div>
 
@@ -42,7 +42,8 @@ export default function ForgotPasswordPage() {
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: '3rem', marginBottom: 16 }}>📧</div>
             <p style={{ color: 'var(--gray-600)' }}>
-              Reset link sent to <strong>{email}</strong>. Check your inbox.
+              If <strong>{email}</strong> is registered, a reset link is on its way. It works for 30 minutes.
+              Students and parents without an email can ask the school office for a new password.
             </p>
             <Link to="/login" className="btn btn-primary" style={{ marginTop: 20, display: 'inline-flex' }}>
               Back to Login

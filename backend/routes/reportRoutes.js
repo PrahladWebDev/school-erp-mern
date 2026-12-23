@@ -3,58 +3,16 @@ const express = require('express');
 const router = express.Router();
 const { protect, restrictTo, schoolBoundary } = require('../middleware/authMiddleware');
 const pdfService = require('../services/pdfService');
+const { buildMonthly } = require('../controllers/attendanceController');
 
 router.use(protect, restrictTo('super_admin', 'school_admin'), schoolBoundary);
 
 router.get('/attendance-sheet', async (req, res, next) => {
   try {
-    const { Attendance, Student, Class } = req.tenantDb;
-    const { classId, section, month, academicYear } = req.query;
-    if (!classId || !month) return res.status(400).json({ success: false, message: 'classId and month required' });
-
-    const [year, m] = month.split('-');
-    const startDate = new Date(year, parseInt(m) - 1, 1);
-    const endDate = new Date(year, parseInt(m), 0, 23, 59, 59);
-
-    const filter = { classId, date: { $gte: startDate, $lte: endDate } };
-    if (section) filter.section = section.toUpperCase();
-
-    const [attendanceRecords, students, cls] = await Promise.all([
-      Attendance.find(filter).sort({ date: 1 }).lean(),
-      Student.find({ class: classId, status: 'active' }).select('firstName lastName admissionNumber rollNumber').lean(),
-      Class.findById(classId).lean()
-    ]);
-
-    const workingDays = attendanceRecords.length;
-    const dates = attendanceRecords.map(a => a.date.toISOString().split('T')[0]);
-
-    const studentStats = students.map(s => {
-      let present = 0, absent = 0, late = 0, leave = 0;
-      attendanceRecords.forEach(a => {
-        const r = a.records.find(r => r.studentId.toString() === s._id.toString());
-        if (r) {
-          if (r.status === 'present') present++;
-          else if (r.status === 'absent') absent++;
-          else if (r.status === 'late') late++;
-          else if (r.status === 'leave') leave++;
-        } else absent++;
-      });
-      return {
-        student: s, present, absent, late, leave,
-        percentage: workingDays > 0 ? parseFloat(((present + late) / workingDays * 100).toFixed(2)) : 0
-      };
-    });
-
-    const pdf = await pdfService.generateAttendanceSheet({
-      school: req.school,
-      className: cls?.name || '',
-      section,
-      month,
-      students: studentStats,
-      workingDays,
-      dates
-    });
-
+    const { classId, section, month } = req.query;
+    const data = await buildMonthly(req.tenantDb, { classId, section, month });
+    const cls = await req.tenantDb.Class.findById(classId).lean();
+    const pdf = await pdfService.generateAttendanceSheet({ school: req.school, className: cls?.name || '', section, ...data });
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="attendance-${month}.pdf"` });
     res.send(pdf);
   } catch (err) { next(err); }

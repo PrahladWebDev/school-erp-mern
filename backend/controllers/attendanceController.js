@@ -1,90 +1,108 @@
 'use strict';
 
+const mongoose = require('mongoose');
 const AppError = require('../utils/AppError');
 const { notify, resolveStudentRecipients } = require('../services/notificationService');
+const { assertStudentAccess } = require('../utils/access');
+const { round2, fullName } = require('../utils/helpers');
+const { dayKey, todayKey, dayString, monthRange, fmtDay, addDays } = require('../utils/dates');
+
+const holidayOn = (tenantDb, day) =>
+  tenantDb.CalendarEvent.findOne({ type: 'holiday', startDate: { $lte: day }, endDate: { $gte: day } }).lean();
+
+const checkDay = async (tenantDb, date) => {
+  const day = dayKey(date);
+  if (!day) throw new AppError('Invalid date', 400);
+  if (day > todayKey()) throw new AppError('Attendance cannot be marked for a future date', 400);
+  const holiday = await holidayOn(tenantDb, day);
+  if (holiday) throw new AppError(`${fmtDay(day)} is a holiday: ${holiday.title}`, 400);
+  return day;
+};
+
+// Applicants with an approved leave covering this day
+const onLeave = (tenantDb, applicantType, day) => tenantDb.Leave.distinct('applicantId', {
+  applicantType, status: 'approved', fromDate: { $lt: addDays(day, 1) }, toDate: { $gte: day }
+});
+
+const count = (list) => {
+  const c = { present: 0, absent: 0, late: 0, leave: 0 };
+  list.forEach(s => { if (c[s] !== undefined) c[s]++; });
+  c.total = c.present + c.absent + c.late + c.leave;
+  c.percentage = c.total ? round2((c.present + c.late) / c.total * 100) : 0;
+  return c;
+};
 
 // ─── @POST /api/attendance ────────────────────────────────────────────────────
+// Saved per section, so marking "All Sections" and marking section A later
+// update the same register instead of counting the day twice.
 const markAttendance = async (req, res, next) => {
   try {
-    const { Attendance } = req.tenantDb;
-    const { classId, section, date, academicYear, records } = req.body;
+    const { Attendance, Student } = req.tenantDb;
+    const { classId, academicYear, records } = req.body;
+    const day = await checkDay(req.tenantDb, req.body.date);
 
-    const attendanceDate = new Date(date);
-    attendanceDate.setHours(0, 0, 0, 0);
+    const students = await Student.find({ _id: { $in: records.map(r => r.studentId) }, class: classId }).select('section').lean();
+    const sectionOf = new Map(students.map(s => [String(s._id), (s.section || '').toUpperCase()]));
+    if (records.some(r => !sectionOf.has(r.studentId))) return next(new AppError('Some students are not in this class', 400));
 
-    // Upsert: update if exists for that class/section/date
-    const attendance = await Attendance.findOneAndUpdate(
-      { classId, section: section?.toUpperCase(), date: attendanceDate, academicYear },
-      {
-        classId,
-        section: section?.toUpperCase(),
-        date: attendanceDate,
-        academicYear,
-        records,
-        markedBy: req.user.profileId || req.user._id,
-        markedByName: req.user.name || req.user.firstName || 'Unknown',
-        markedByRole: req.user.role,
-        markedAt: new Date()
-      },
-      { upsert: true, new: true, runValidators: true }
-    );
+    const groups = {};
+    records.forEach(r => { (groups[sectionOf.get(r.studentId)] ||= []).push(r); });
 
-    // Notify guardians of any student marked absent today
-    const absentStudentIds = (records || [])
-      .filter(r => r.status === 'absent')
-      .map(r => r.studentId);
+    const saved = [];
+    const newlyAbsent = [];
+    for (const [section, list] of Object.entries(groups)) {
+      const key = { classId, date: day, section: section || { $in: [null, ''] } };
+      const before = await Attendance.findOne(key).lean();
+      const wasAbsent = new Set((before?.records || []).filter(r => r.status === 'absent').map(r => String(r.studentId)));
+      list.filter(r => r.status === 'absent' && !wasAbsent.has(r.studentId)).forEach(r => newlyAbsent.push(r.studentId));
 
-    if (absentStudentIds.length) {
-      const recipientIds = await resolveStudentRecipients(req.tenantDb, absentStudentIds, { students: false, guardians: true });
+      // Keep entries for students who were not on this list
+      const sent = new Set(list.map(r => r.studentId));
+      const kept = (before?.records || []).filter(r => !sent.has(String(r.studentId)));
+      const set = {
+        classId, date: day, academicYear, records: [...kept, ...list], ...(section && { section }),
+        markedBy: req.user.profileId || req.user._id, markedByName: req.user.name, markedByRole: req.user.role, markedAt: new Date()
+      };
+      saved.push(before
+        ? await Attendance.findByIdAndUpdate(before._id, { $set: set }, { new: true, runValidators: true })
+        : await Attendance.create(set));
+    }
+
+    if (newlyAbsent.length) {
+      const recipientIds = await resolveStudentRecipients(req.tenantDb, newlyAbsent, { students: false, guardians: true });
       await notify(req.tenantDb, {
-        title: 'Attendance: Absent',
-        message: `Your ward was marked absent on ${attendanceDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}.`,
-        type: 'attendance',
-        recipientIds,
-        relatedId: attendance._id,
-        createdBy: req.user._id,
-        createdByName: req.user.name,
-        schoolId: req.schoolId
+        title: 'Attendance: Absent', message: `Your ward was marked absent on ${fmtDay(day)}.`,
+        type: 'attendance', recipientIds, relatedId: saved[0]._id,
+        createdBy: req.user._id, createdByName: req.user.name, schoolId: req.schoolId
       });
     }
 
-    res.status(201).json({
-      success: true,
-      message: 'Attendance marked successfully',
-      data: { attendance }
-    });
-  } catch (err) {
-    next(err);
-  }
+    res.status(201).json({ success: true, message: 'Attendance marked successfully', data: { attendance: saved[0], registers: saved.length } });
+  } catch (err) { next(err); }
 };
 
-// ─── @GET /api/attendance ─────────────────────────────────────────────────────
+// ─── @GET /api/attendance (staff) ─────────────────────────────────────────────
 const getAttendance = async (req, res, next) => {
   try {
     const { Attendance } = req.tenantDb;
     const { classId, section, date, academicYear } = req.query;
-
     const filter = {};
     if (classId) filter.classId = classId;
     if (section) filter.section = section.toUpperCase();
     if (academicYear) filter.academicYear = academicYear;
-    if (date) {
-      const d = new Date(date);
-      d.setHours(0, 0, 0, 0);
-      const dEnd = new Date(date);
-      dEnd.setHours(23, 59, 59, 999);
-      filter.date = { $gte: d, $lte: dEnd };
-    }
+    const day = date ? dayKey(date) : null;
+    if (day) filter.date = day;
 
     const attendance = await Attendance.find(filter)
       .populate('classId', 'name')
       .populate('records.studentId', 'firstName lastName admissionNumber rollNumber photo')
-      .lean();
+      .sort({ date: -1 }).limit(100).lean();
 
-    res.json({ success: true, data: { attendance } });
-  } catch (err) {
-    next(err);
-  }
+    const [holiday, leaveIds] = day
+      ? await Promise.all([holidayOn(req.tenantDb, day), onLeave(req.tenantDb, 'student', day)])
+      : [null, []];
+    res.json({ success: true, data: { attendance, holiday: holiday?.title || null, onLeave: leaveIds } });
+  } catch (err) { next(err); }
 };
 
 // ─── @GET /api/attendance/student/:studentId ──────────────────────────────────
@@ -92,207 +110,129 @@ const getStudentAttendance = async (req, res, next) => {
   try {
     const { Attendance } = req.tenantDb;
     const { studentId } = req.params;
-    const { academicYear, month, startDate, endDate } = req.query;
+    if (!mongoose.isValidObjectId(studentId)) return next(new AppError('Invalid student', 400));
+    await assertStudentAccess(req, studentId);
 
-    // Build date filter
-    const dateFilter = {};
-    if (startDate) dateFilter.$gte = new Date(startDate);
-    if (endDate) dateFilter.$lte = new Date(endDate);
-    if (month) {
-      const [year, m] = month.split('-');
-      dateFilter.$gte = new Date(year, parseInt(m) - 1, 1);
-      dateFilter.$lte = new Date(year, parseInt(m), 0, 23, 59, 59);
+    const { academicYear, month, startDate, endDate } = req.query;
+    const match = { 'records.studentId': studentId };
+    if (academicYear) match.academicYear = academicYear;
+    const range = month && monthRange(month);
+    if (range) match.date = { $gte: range.start, $lt: range.end };
+    else if (startDate || endDate) {
+      match.date = { ...(startDate && { $gte: dayKey(startDate) }), ...(endDate && { $lte: dayKey(endDate) }) };
     }
 
-    const matchStage = {
-      'records.studentId': require('mongoose').Types.ObjectId.createFromHexString(studentId)
-    };
-    if (academicYear) matchStage.academicYear = academicYear;
-    if (Object.keys(dateFilter).length) matchStage.date = dateFilter;
-
-    const rawData = await Attendance.find(matchStage)
-      .sort({ date: -1 })
-      .lean();
-
-    // Extract only this student's records
-    const attendanceData = rawData.map(a => {
-      const record = a.records.find(r => r.studentId.toString() === studentId);
-      return {
-        date: a.date,
-        status: record?.status || 'absent',
-        remarks: record?.remarks,
-        classId: a.classId
-      };
+    const rows = await Attendance.find(match).sort({ date: -1 }).lean();
+    const attendance = rows.map(a => {
+      const r = a.records.find(x => String(x.studentId) === studentId);
+      return { date: a.date, status: r.status, remarks: r.remarks, classId: a.classId };
     });
-
-    // Calculate summary
-    const summary = {
-      total: attendanceData.length,
-      present: attendanceData.filter(a => a.status === 'present').length,
-      absent: attendanceData.filter(a => a.status === 'absent').length,
-      late: attendanceData.filter(a => a.status === 'late').length,
-      leave: attendanceData.filter(a => a.status === 'leave').length
-    };
-    summary.percentage = summary.total > 0
-      ? parseFloat(((summary.present + summary.late) / summary.total * 100).toFixed(2))
-      : 0;
-
-    res.json({
-      success: true,
-      data: { attendance: attendanceData, summary }
-    });
-  } catch (err) {
-    next(err);
-  }
+    res.json({ success: true, data: { attendance, summary: count(attendance.map(a => a.status)) } });
+  } catch (err) { next(err); }
 };
 
-// ─── @GET /api/attendance/monthly-report ─────────────────────────────────────
+// ─── Monthly register (used by the report page and the PDF) ───────────────────
+const buildMonthly = async (tenantDb, { classId, section, month }) => {
+  const { Attendance, Student } = tenantDb;
+  const range = monthRange(month);
+  if (!classId || !range) throw new AppError('classId and month (YYYY-MM) are required', 400);
+  const sec = section ? { section: section.toUpperCase() } : {};
+
+  const [registers, students] = await Promise.all([
+    Attendance.find({ classId, ...sec, date: { $gte: range.start, $lt: range.end } }).sort({ date: 1 }).lean(),
+    Student.find({ class: classId, ...sec, status: 'active' }).select('firstName lastName admissionNumber rollNumber section').lean()
+  ]);
+
+  const rows = new Map(students.map(s => [String(s._id), { student: s, records: {} }]));
+  const dates = [...new Set(registers.map(a => dayString(a.date)))];
+  registers.forEach(a => a.records.forEach(r => {
+    const row = rows.get(String(r.studentId));
+    if (row) row.records[dayString(a.date)] = r.status;
+  }));
+  // The percentage uses the days marked for that student, so someone who joined mid-month is not penalised
+  const report = [...rows.values()].map(r => ({ ...r, ...count(Object.values(r.records)) }));
+  report.sort((a, b) => (a.student.section || '').localeCompare(b.student.section || '') ||
+    (parseInt(a.student.rollNumber, 10) || 9999) - (parseInt(b.student.rollNumber, 10) || 9999) ||
+    a.student.firstName.localeCompare(b.student.firstName));
+  return { report, dates, workingDays: dates.length, month };
+};
+
 const getMonthlyReport = async (req, res, next) => {
-  try {
-    const { Attendance, Student } = req.tenantDb;
-    const { classId, section, month, academicYear } = req.query;
-
-    if (!classId || !month) {
-      return next(new AppError('classId and month are required', 400));
-    }
-
-    const [year, m] = month.split('-');
-    const startDate = new Date(year, parseInt(m) - 1, 1);
-    const endDate = new Date(year, parseInt(m), 0, 23, 59, 59);
-
-    const filter = {
-      classId,
-      academicYear,
-      date: { $gte: startDate, $lte: endDate }
-    };
-    if (section) filter.section = section.toUpperCase();
-
-    const [attendanceRecords, students] = await Promise.all([
-      Attendance.find(filter).sort({ date: 1 }).lean(),
-      Student.find({
-        class: classId,
-        section: section ? section.toUpperCase() : { $exists: true },
-        status: 'active'
-      }).select('firstName lastName admissionNumber rollNumber').lean()
-    ]);
-
-    const workingDays = attendanceRecords.length;
-
-    // Build matrix: studentId -> { date -> status }
-    const matrix = {};
-    students.forEach(s => {
-      matrix[s._id.toString()] = {
-        student: s,
-        records: {},
-        present: 0, absent: 0, late: 0, leave: 0
-      };
-    });
-
-    attendanceRecords.forEach(a => {
-      const dateStr = a.date.toISOString().split('T')[0];
-      a.records.forEach(r => {
-        const sid = r.studentId.toString();
-        if (matrix[sid]) {
-          matrix[sid].records[dateStr] = r.status;
-          if (r.status === 'present') matrix[sid].present++;
-          else if (r.status === 'absent') matrix[sid].absent++;
-          else if (r.status === 'late') matrix[sid].late++;
-          else if (r.status === 'leave') matrix[sid].leave++;
-        }
-      });
-    });
-
-    const report = Object.values(matrix).map(m => ({
-      ...m,
-      percentage: workingDays > 0
-        ? parseFloat(((m.present + m.late) / workingDays * 100).toFixed(2))
-        : 0
-    }));
-
-    // Sort by roll number or name
-    report.sort((a, b) => {
-      if (a.student.rollNumber && b.student.rollNumber) {
-        return parseInt(a.student.rollNumber) - parseInt(b.student.rollNumber);
-      }
-      return a.student.firstName.localeCompare(b.student.firstName);
-    });
-
-    res.json({
-      success: true,
-      data: {
-        report,
-        workingDays,
-        month,
-        dates: attendanceRecords.map(a => a.date.toISOString().split('T')[0])
-      }
-    });
-  } catch (err) {
-    next(err);
-  }
+  try { res.json({ success: true, data: await buildMonthly(req.tenantDb, req.query) }); } catch (err) { next(err); }
 };
 
 // ─── @GET /api/attendance/today-summary ──────────────────────────────────────
 const getTodaySummary = async (req, res, next) => {
   try {
-    const { Attendance } = req.tenantDb;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
-
-    const records = await Attendance.find({
-      date: { $gte: today, $lte: todayEnd }
-    }).lean();
-
-    let totalPresent = 0, totalAbsent = 0, totalLate = 0, totalLeave = 0;
-    records.forEach(r => {
-      r.records.forEach(s => {
-        if (s.status === 'present') totalPresent++;
-        else if (s.status === 'absent') totalAbsent++;
-        else if (s.status === 'late') totalLate++;
-        else if (s.status === 'leave') totalLeave++;
-      });
-    });
-
-    const total = totalPresent + totalAbsent + totalLate + totalLeave;
-
+    const date = todayKey();
+    const registers = await req.tenantDb.Attendance.find({ date }).lean();
+    const c = count(registers.flatMap(r => r.records.map(s => s.status)));
     res.json({
       success: true,
       data: {
-        date: today,
-        classesMarked: records.length,
-        totalPresent, totalAbsent, totalLate, totalLeave,
-        total,
-        attendancePercentage: total > 0 ? parseFloat(((totalPresent + totalLate) / total * 100).toFixed(2)) : 0
+        date, classesMarked: registers.length,
+        totalPresent: c.present, totalAbsent: c.absent, totalLate: c.late, totalLeave: c.leave,
+        total: c.total, attendancePercentage: c.percentage
       }
     });
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 };
 
-// ─── @POST /api/attendance/teacher ───────────────────────────────────────────
+// ─── STAFF ATTENDANCE ─────────────────────────────────────────────────────────
+const STAFF_STATUS = ['present', 'absent', 'late', 'leave', 'half_day'];
+
+const saveStaff = async (req, day, r) => {
+  const { TeacherAttendance } = req.tenantDb;
+  if (!mongoose.isValidObjectId(r.teacherId) || !STAFF_STATUS.includes(r.status)) throw new AppError('Invalid staff attendance entry', 400);
+  return TeacherAttendance.findOneAndUpdate(
+    { teacherId: r.teacherId, date: day },
+    { $set: { status: r.status, checkIn: r.checkIn, checkOut: r.checkOut, leaveType: r.leaveType, remarks: r.remarks, markedBy: req.user._id } },
+    { upsert: true, new: true, runValidators: true }
+  );
+};
+
+// Accepts one entry { teacherId, status, date } or many { date, records: [...] }
 const markTeacherAttendance = async (req, res, next) => {
   try {
-    const { TeacherAttendance } = req.tenantDb;
-    const { teacherId, date, status, checkIn, checkOut, leaveType, remarks } = req.body;
+    const day = await checkDay(req.tenantDb, req.body.date);
+    const records = Array.isArray(req.body.records) ? req.body.records : [req.body];
+    const saved = [];
+    for (const r of records) saved.push(await saveStaff(req, day, r));
+    res.json({ success: true, message: `Attendance saved for ${saved.length} staff`, data: { attendance: saved[0], count: saved.length } });
+  } catch (err) { next(err); }
+};
 
-    const attendanceDate = new Date(date);
-    attendanceDate.setHours(0, 0, 0, 0);
-
-    const attendance = await TeacherAttendance.findOneAndUpdate(
-      { teacherId, date: attendanceDate },
-      { teacherId, date: attendanceDate, status, checkIn, checkOut, leaveType, remarks, markedBy: req.user._id },
-      { upsert: true, new: true }
-    );
-
-    res.json({ success: true, message: 'Teacher attendance marked', data: { attendance } });
-  } catch (err) {
-    next(err);
-  }
+const getTeacherAttendance = async (req, res, next) => {
+  try {
+    const { TeacherAttendance, Teacher } = req.tenantDb;
+    const day = dayKey(req.query.date || todayKey());
+    if (!day) return next(new AppError('Invalid date', 400));
+    const [teachers, rows, leaveIds, holiday] = await Promise.all([
+      Teacher.find({ status: { $in: ['active', 'on_leave'] } }).select('firstName lastName employeeId designation photo').sort({ firstName: 1 }).lean(),
+      TeacherAttendance.find({ date: day }).lean(),
+      onLeave(req.tenantDb, 'teacher', day),
+      holidayOn(req.tenantDb, day)
+    ]);
+    const byId = new Map(rows.map(r => [String(r.teacherId), r]));
+    const leave = new Set(leaveIds.map(String));
+    res.json({
+      success: true,
+      data: {
+        date: dayString(day), holiday: holiday?.title || null, marked: rows.length > 0,
+        staff: teachers.map(t => {
+          const r = byId.get(String(t._id));
+          return {
+            teacherId: t._id, name: fullName(t), employeeId: t.employeeId, designation: t.designation, photo: t.photo,
+            status: r?.status || (leave.has(String(t._id)) ? 'leave' : null),
+            checkIn: r?.checkIn || '', checkOut: r?.checkOut || '', remarks: r?.remarks || ''
+          };
+        })
+      }
+    });
+  } catch (err) { next(err); }
 };
 
 module.exports = {
-  markAttendance, getAttendance, getStudentAttendance,
-  getMonthlyReport, getTodaySummary, markTeacherAttendance
+  markAttendance, getAttendance, getStudentAttendance, getMonthlyReport, buildMonthly,
+  getTodaySummary, markTeacherAttendance, getTeacherAttendance
 };

@@ -1,105 +1,38 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { timetableAPI, classAPI } from '../../api';
-import { Card, PageLoader } from '../../components/common';
 import toast from 'react-hot-toast';
-
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+import { timetableAPI, classAPI } from '../../api';
+import { Card, PageLoader, Tabs } from '../../components/common';
+import { Field } from '../../components/common/forms';
+import { TimetableView } from '../shared/FamilyViews';
 
 export default function TeacherTimetablePage() {
   const { school } = useSelector(s => s.auth);
+  const year = school?.currentAcademicYear;
+  const [tab, setTab] = useState('mine');
+  const [mine, setMine] = useState(null);
   const [classes, setClasses] = useState([]);
-  const [selectedClass, setSelectedClass] = useState('');
-  const [selectedSection, setSelectedSection] = useState('');
-  const [timetable, setTimetable] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [pick, setPick] = useState({ classId: '', section: '' });
+  const [tt, setTt] = useState(null);
 
+  useEffect(() => { timetableAPI.getTeacher().then(r => setMine(r.data.data.timetable)).catch(() => { toast.error('Failed to load your timetable'); setMine({}); }); }, []);
+  useEffect(() => { if (year) classAPI.getAll({ academicYear: year }).then(r => setClasses(r.data.data.classes || [])).catch(() => {}); }, [year]);
   useEffect(() => {
-    classAPI.getAll({ academicYear: school?.currentAcademicYear })
-      .then(r => setClasses(r.data.data.classes || []))
-      .catch(() => toast.error('Failed to load classes'));
-  }, [school]);
-
-  useEffect(() => {
-    if (!selectedClass) return;
-    setLoading(true);
-    const params = { classId: selectedClass };
-    if (selectedSection) params.section = selectedSection;
-    if (school?.currentAcademicYear) params.academicYear = school.currentAcademicYear;
-    timetableAPI.get(params)
-      .then(r => setTimetable(r.data.data.timetable))
-      .catch(() => setTimetable(null))
-      .finally(() => setLoading(false));
-  }, [selectedClass, selectedSection, school]);
-
-  const classDef = classes.find(c => c._id === selectedClass);
-  const schedule = timetable?.schedule || [];
-  const byDay = {};
-  DAYS.forEach(d => {
-    const dayObj = schedule.find(s => s.day === d);
-    byDay[d] = (dayObj?.periods || []).slice().sort((a, b) => a.startTime?.localeCompare(b.startTime));
-  });
-  const hasAny = schedule.some(d => d.periods?.length > 0);
+    if (!pick.classId) return;
+    timetableAPI.get({ classId: pick.classId, section: pick.section || undefined, academicYear: year }).then(r => setTt(r.data.data.timetable)).catch(() => setTt(null));
+  }, [pick, year]);
 
   return (
     <div>
-      <div className="page-header">
-        <div className="page-header-left"><h1>Class Timetable</h1></div>
-      </div>
-
-      <Card title="Select Class">
-        <div style={{ display: 'flex', gap: 16 }}>
-          <div className="form-group" style={{ flex: 1 }}>
-            <label className="form-label">Class</label>
-            <select className="form-select" value={selectedClass}
-              onChange={e => { setSelectedClass(e.target.value); setSelectedSection(''); }}>
-              <option value="">Select Class</option>
-              {classes.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-            </select>
-          </div>
-          <div className="form-group" style={{ flex: 1 }}>
-            <label className="form-label">Section</label>
-            <select className="form-select" value={selectedSection} onChange={e => setSelectedSection(e.target.value)}>
-              <option value="">All Sections</option>
-              {(classDef?.sections || []).map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-        </div>
-      </Card>
-
-      {loading ? <PageLoader /> : !selectedClass ? null : !hasAny ? (
-        <Card className="mt-4">
-          <p style={{ color: 'var(--gray-400)', textAlign: 'center', padding: 40 }}>
-            No timetable set for this class yet.
-          </p>
-        </Card>
-      ) : DAYS.map(day => byDay[day].length > 0 ? (
-        <Card key={day} title={day} className="mt-4">
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {byDay[day].map((period, i) => (
-              <div key={i} style={{
-                background: period.isBreak ? 'var(--gray-100)' : '#eef2ff',
-                borderRadius: 10, padding: '10px 16px', minWidth: 130,
-                border: `1px solid ${period.isBreak ? 'var(--gray-300)' : '#c7d2fe'}`
-              }}>
-                {period.isBreak ? (
-                  <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--gray-500)' }}>
-                    ☕ {period.breakLabel || 'Break'}
-                  </div>
-                ) : (
-                  <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--primary)' }}>{period.subject}</div>
-                )}
-                <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)', marginTop: 2 }}>
-                  {period.startTime} – {period.endTime}
-                </div>
-                {!period.isBreak && period.teacherName && (
-                  <div style={{ fontSize: '0.7rem', color: 'var(--gray-400)' }}>{period.teacherName}</div>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
-      ) : null)}
+      <div className="page-header"><div className="page-header-left"><h1>Timetable</h1></div></div>
+      <div className="mb-4"><Tabs tabs={[{ key: 'mine', label: 'My periods' }, { key: 'class', label: 'By class' }]} activeTab={tab} onTab={setTab} /></div>
+      {tab === 'mine' ? (!mine ? <PageLoader /> : <TimetableView schedule={mine.schedule} showClass />) : <>
+        <Card className="mb-4"><div className="form-grid">
+          <Field label="Class" value={pick.classId} onChange={v => setPick({ classId: v, section: classes.find(c => c._id === v)?.sections?.[0] || '' })} options={[{ value: '', label: 'Select' }, ...classes.map(c => ({ value: c._id, label: c.name }))]} />
+          <Field label="Section" value={pick.section} onChange={v => setPick(p => ({ ...p, section: v }))} options={[{ value: '', label: 'Whole class' }, ...(classes.find(c => c._id === pick.classId)?.sections || [])]} />
+        </div></Card>
+        {pick.classId && <TimetableView schedule={tt?.schedule} />}
+      </>}
     </div>
   );
 }

@@ -1,12 +1,36 @@
 'use strict';
 
 const PDFDocument = require('pdfkit');
+const QRCode = require('qrcode');
+const { fmtDay, fmtMoment } = require('../utils/dates');
+const { fullName } = require('../utils/helpers');
+
+// The built-in PDF fonts have no rupee sign, so amounts are printed as "Rs."
+const rs = (n) => `Rs. ${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const upper = (v) => String(v || '-').replace(/_/g, ' ').toUpperCase();
+
+// Load an image so pdfkit can place it. Resolves to null on any problem.
+const fetchImage = (url) => new Promise((resolve) => {
+  if (!url || !/^https?:/.test(url)) return resolve(null);
+  try {
+    const req = require(url.startsWith('https') ? 'https' : 'http').get(url, { timeout: 5000 }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); return resolve(null); }
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve(Buffer.concat(chunks)));
+      res.on('error', () => resolve(null));
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(null));
+  } catch { resolve(null); }
+});
 
 // ─── Helper: Create base PDF document ─────────────────────────────────────────
-const createDoc = () => {
+const createDoc = (options = {}) => {
   return new PDFDocument({
     size: 'A4',
     margin: 40,
+    ...options,
     info: { Title: 'School ERP Document', Author: 'Rural School ERP' }
   });
 };
@@ -42,7 +66,7 @@ const drawSchoolHeader = (doc, school, title) => {
 
   if (school.phone || school.email) {
     doc.fontSize(8).fillColor('#555')
-      .text(`Ph: ${school.phone || ''} | Email: ${school.email || ''}`, 40, 82, { width: pageWidth, align: 'center' });
+      .text([school.phone && `Ph: ${school.phone}`, school.email && `Email: ${school.email}`].filter(Boolean).join(' | '), 40, 82, { width: pageWidth, align: 'center' });
   }
 
   // Document title bar
@@ -54,128 +78,95 @@ const drawSchoolHeader = (doc, school, title) => {
   return 155; // return Y position after header
 };
 
-// ─── Fee Receipt ───────────────────────────────────────────────────────────────
-const generateFeeReceipt = async (data) => {
-  const doc = createDoc();
-  const bufferPromise = bufferFromDoc(doc);
-
-  const {
-    receiptNumber, schoolName, schoolAddress, studentName, admissionNumber,
-    className, section, academicYear, feeLabel, totalAmount,
-    paidAmount, dueAmount, paymentDate, paymentMode, transactionId
-  } = data;
-
-  const school = { name: schoolName, address: schoolAddress, phone: data.schoolPhone, email: data.schoolEmail };
-
-  let y = drawSchoolHeader(doc, school, 'FEE RECEIPT');
-
-  // Receipt metadata
-  doc.fontSize(9).fillColor('#333');
-  doc.text(`Receipt No: ${receiptNumber}`, 40, y + 10);
-  doc.text(`Date: ${new Date(paymentDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`, 420, y + 10);
-
-  y += 35;
-
-  // Student info table
-  const infoData = [
-    ['Student Name', studentName, 'Admission No.', admissionNumber],
-    ['Class', `${className}${section ? ` - ${section}` : ''}`, 'Academic Year', academicYear]
-  ];
-
-  infoData.forEach(row => {
-    doc.rect(30, y, 270, 20).stroke('#ddd');
-    doc.rect(300, y, 270, 20).stroke('#ddd');
-    doc.fontSize(8).fillColor('#555').text(row[0] + ':', 35, y + 5, { width: 100 });
-    doc.fillColor('#000').font('Helvetica-Bold').text(row[1], 140, y + 5, { width: 155 });
-    doc.fillColor('#555').font('Helvetica').text(row[2] + ':', 305, y + 5, { width: 100 });
-    doc.fillColor('#000').font('Helvetica-Bold').text(row[3], 410, y + 5, { width: 155 });
-    y += 20;
-  });
-
-  y += 20;
-
-  // Fee details header
-  doc.rect(30, y, doc.page.width - 60, 20).fill('#f0f4ff').stroke('#1a56db');
-  doc.fontSize(9).fillColor('#1a56db').font('Helvetica-Bold')
-    .text('Fee Details', 40, y + 5);
-  y += 20;
-
-  // Fee rows
-  const feeRows = [
-    ['Fee Type', feeLabel || 'Tuition Fee'],
-    ['Total Amount', `₹ ${totalAmount.toLocaleString('en-IN')}`],
-    ['Amount Paid', `₹ ${paidAmount.toLocaleString('en-IN')}`],
-    ['Balance Due', `₹ ${dueAmount.toLocaleString('en-IN')}`],
-    ['Payment Mode', paymentMode?.replace('_', ' ').toUpperCase()],
-    ...(transactionId ? [['Transaction ID', transactionId]] : [])
-  ];
-
-  feeRows.forEach(([label, value], i) => {
-    const rowBg = i % 2 === 0 ? '#fafafa' : '#ffffff';
-    doc.rect(30, y, doc.page.width - 60, 22).fill(rowBg).stroke('#ddd');
-    doc.fontSize(9).fillColor('#555').font('Helvetica').text(label, 40, y + 6, { width: 200 });
-    doc.fillColor('#000').font('Helvetica-Bold').text(value, 250, y + 6, { width: 300 });
+// ─── Two label/value pairs per row ─────────────────────────────────────────────
+const infoRows = (doc, y, rows) => {
+  rows.forEach(row => {
+    doc.lineWidth(0.5).rect(30, y, 267, 22).stroke('#ddd');
+    doc.rect(297, y, 268, 22).stroke('#ddd');
+    doc.fontSize(8).fillColor('#666').font('Helvetica').text(`${row[0]}:`, 36, y + 7, { width: 90 });
+    doc.fillColor('#000').font('Helvetica-Bold').text(String(row[1] || '-'), 126, y + 7, { width: 166, height: 11, ellipsis: true });
+    doc.fillColor('#666').font('Helvetica').text(`${row[2]}:`, 303, y + 7, { width: 90 });
+    doc.fillColor('#000').font('Helvetica-Bold').text(String(row[3] || '-'), 393, y + 7, { width: 166, height: 11, ellipsis: true });
     y += 22;
   });
+  return y;
+};
 
+// ─── Fee Receipt ───────────────────────────────────────────────────────────────
+const generateFeeReceipt = async ({ school, receipt }) => {
+  const doc = createDoc();
+  const bufferPromise = bufferFromDoc(doc);
+  const W = doc.page.width - 60;
+  let y = drawSchoolHeader(doc, school, 'FEE RECEIPT');
+
+  doc.fontSize(9).fillColor('#333').font('Helvetica-Bold').text(`Receipt No: ${receipt.receiptNumber}`, 40, y + 8);
+  doc.text(`Date: ${fmtMoment(receipt.paymentDate)}`, 380, y + 8, { width: 175, align: 'right' });
   y += 30;
 
-  // Amount in words
-  doc.fontSize(9).fillColor('#333').font('Helvetica')
-    .text(`Amount in Words: ${numberToWords(paidAmount)} Only`, 40, y);
+  y = infoRows(doc, y, [
+    ['Student Name', receipt.studentName, 'Admission No.', receipt.admissionNumber],
+    ['Class', [receipt.className, receipt.section].filter(Boolean).join(' - '), 'Academic Year', receipt.academicYear],
+    ['Payment Mode', upper(receipt.paymentMode), 'Reference', receipt.transactionId || receipt.chequeNumber || '-']
+  ]) + 15;
 
-  y += 40;
+  const cols = [[40, 'Particulars', 270, 'left'], [315, 'Late Fee', 70, 'right'], [390, 'Paid', 80, 'right'], [475, 'Balance', 80, 'right']];
+  doc.rect(30, y, W, 20).fill('#1a56db');
+  cols.forEach(([x, t, w, align]) => doc.fontSize(9).fillColor('#fff').font('Helvetica-Bold').text(t, x, y + 6, { width: w, align }));
+  y += 20;
+  receipt.items.forEach((item, i) => {
+    if (y > doc.page.height - 190) { doc.addPage(); y = 40; }
+    doc.rect(30, y, W, 20).fill(i % 2 ? '#ffffff' : '#f9fafb');
+    const vals = [item.label || 'Fee', item.lateFee ? rs(item.lateFee) : '-', rs(item.amount), rs(item.balance)];
+    cols.forEach(([x, , w, align], c) => doc.fontSize(9).fillColor('#000').font('Helvetica').text(vals[c], x, y + 6, { width: w, align, lineBreak: false, ellipsis: true, height: 12 }));
+    y += 20;
+  });
+  doc.rect(30, y, W, 24).fillAndStroke('#e8f0fe', '#1a56db');
+  doc.fontSize(10).fillColor('#1a56db').font('Helvetica-Bold').text('Total Paid', 40, y + 7);
+  doc.text(rs(receipt.totalAmount), 390, y + 7, { width: 80, align: 'right' });
+  y += 38;
 
-  // Signature lines
-  doc.moveTo(40, y + 30).lineTo(200, y + 30).stroke('#999');
-  doc.moveTo(380, y + 30).lineTo(560, y + 30).stroke('#999');
-  doc.fontSize(8).fillColor('#555')
-    .text("Payer's Signature", 70, y + 35)
-    .text("Authorized Signatory", 400, y + 35);
+  doc.fontSize(9).fillColor('#333').font('Helvetica').text(`Amount in words: ${numberToWords(receipt.totalAmount)} Only`, 40, y, { width: W - 20 });
+  if (receipt.remarks) doc.text(`Remarks: ${receipt.remarks}`, 40, y + 16, { width: W - 20 });
+  if (receipt.collectedByName) doc.text(`Received by: ${receipt.collectedByName}`, 40, y + 32);
 
-  // Footer
-  doc.fontSize(7).fillColor('#999')
-    .text('This is a computer-generated receipt. No signature required.', 40, doc.page.height - 50, { align: 'center', width: doc.page.width - 80 });
+  y += 75;
+  doc.moveTo(400, y).lineTo(555, y).stroke('#999');
+  doc.fontSize(8).fillColor('#555').text('Authorised Signatory', 400, y + 5, { width: 155, align: 'center' });
+  doc.fontSize(7).fillColor('#999').text('This is a computer-generated receipt.', 40, y + 30, { align: 'center', width: W - 20 });
 
+  if (receipt.status === 'cancelled') {
+    doc.save().rotate(-30, { origin: [300, 400] }).fontSize(80).fillColor('#dc2626').opacity(0.25).font('Helvetica-Bold')
+      .text('CANCELLED', 40, 360, { width: 520, align: 'center' }).restore();
+  }
   doc.end();
   return bufferPromise;
 };
 
 // ─── Report Card ───────────────────────────────────────────────────────────────
-const generateReportCard = async ({ school, result, exam, gradingSystem }) => {
+const generateReportCard = async ({ school, result, exam, gradingSystem, attendance }) => {
   const doc = createDoc();
   const bufferPromise = bufferFromDoc(doc);
 
   let y = drawSchoolHeader(doc, school, `REPORT CARD - ${exam.name?.toUpperCase()}`);
   y += 10;
 
-  // Student Info
-  const studentInfo = [
-    ['Student Name', result.studentName, 'Roll No', result.rollNumber || '-'],
-    ['Class', `${result.className}${result.section ? ` - ${result.section}` : ''}`, 'Academic Year', result.academicYear],
-    ['Exam Type', exam.examType?.replace('_', ' ').toUpperCase(), 'Result', result.result?.toUpperCase()]
-  ];
-
-  studentInfo.forEach(row => {
-    doc.rect(30, y, 270, 22).stroke('#ddd');
-    doc.rect(300, y, 270, 22).stroke('#ddd');
-    doc.fontSize(8).fillColor('#666').font('Helvetica').text(row[0] + ':', 36, y + 6, { width: 95 });
-    doc.fillColor('#000').font('Helvetica-Bold').text(row[1], 136, y + 6, { width: 160 });
-    doc.fillColor('#666').font('Helvetica').text(row[2] + ':', 306, y + 6, { width: 95 });
-    doc.fillColor('#000').font('Helvetica-Bold').text(row[3], 406, y + 6, { width: 160 });
-    y += 22;
-  });
+  y = infoRows(doc, y, [
+    ['Student Name', result.studentName, 'Admission No', result.admissionNumber],
+    ['Class', [result.className, result.section].filter(Boolean).join(' - '), 'Roll No', result.rollNumber],
+    ['Academic Year', result.academicYear, 'Attendance', attendance ? `${attendance.present} of ${attendance.total} days` : '-'],
+    ['Exam Type', upper(exam.examType), 'Result', upper(result.result)]
+  ]);
 
   y += 15;
 
   // Marks table header
-  const colWidths = [180, 80, 80, 80, 80, 80];
+  const colWidths = [160, 75, 75, 75, 75, 75];
   const headers = ['Subject', 'Max Marks', 'Obtained', 'Pass Marks', 'Grade', 'Status'];
   const headerColors = ['#1a56db', '#1a56db', '#1a56db', '#1a56db', '#1a56db', '#1a56db'];
   let x = 30;
 
   headers.forEach((h, i) => {
-    doc.rect(x, y, colWidths[i], 22).fill(headerColors[i]).stroke('#1a56db');
+    doc.rect(x, y, colWidths[i], 22).fillAndStroke(headerColors[i], '#1a56db');
     doc.fontSize(8).fillColor('#fff').font('Helvetica-Bold')
       .text(h, x + 4, y + 6, { width: colWidths[i] - 8, align: 'center' });
     x += colWidths[i];
@@ -184,6 +175,7 @@ const generateReportCard = async ({ school, result, exam, gradingSystem }) => {
 
   // Marks rows
   result.marks.forEach((m, idx) => {
+    if (y > doc.page.height - 200) { doc.addPage(); y = 40; }
     x = 30;
     const rowBg = idx % 2 === 0 ? '#f9fafb' : '#ffffff';
     const values = [
@@ -192,13 +184,13 @@ const generateReportCard = async ({ school, result, exam, gradingSystem }) => {
       m.isAbsent ? 'AB' : (m.marksObtained?.toString() || '-'),
       m.passMarks.toString(),
       m.grade || '-',
-      m.isAbsent ? 'Absent' : (m.marksObtained >= m.passMarks ? 'PASS' : 'FAIL')
+      m.isAbsent ? 'Absent' : m.marksObtained === null || m.marksObtained === undefined ? '-' : (m.marksObtained >= m.passMarks ? 'PASS' : 'FAIL')
     ];
 
     const statusColor = values[5] === 'PASS' ? '#16a34a' : (values[5] === 'FAIL' ? '#dc2626' : '#555');
 
     values.forEach((v, i) => {
-      doc.rect(x, y, colWidths[i], 20).fill(rowBg).stroke('#ddd');
+      doc.rect(x, y, colWidths[i], 20).fillAndStroke(rowBg, '#ddd');
       const isStatus = i === 5;
       doc.fontSize(8)
         .fillColor(isStatus ? statusColor : '#000')
@@ -212,7 +204,7 @@ const generateReportCard = async ({ school, result, exam, gradingSystem }) => {
   y += 15;
 
   // Summary row
-  doc.rect(30, y, 580, 28).fill('#e8f0fe').stroke('#1a56db');
+  doc.rect(30, y, 535, 28).fillAndStroke('#e8f0fe', '#1a56db');
   doc.fontSize(9).font('Helvetica-Bold').fillColor('#1a56db');
   doc.text(`Total: ${result.totalMarks} / ${result.totalMaxMarks}`, 36, y + 8);
   doc.text(`Percentage: ${result.obtainedPercentage}%`, 200, y + 8);
@@ -227,47 +219,72 @@ const generateReportCard = async ({ school, result, exam, gradingSystem }) => {
     const gradeX = 30;
     let gX = gradeX;
     gradingSystem?.forEach(g => {
-      doc.rect(gX, y, 85, 18).fill('#f3f4f6').stroke('#ddd');
+      doc.rect(gX, y, 85, 18).fillAndStroke('#f3f4f6', '#ddd');
       doc.fontSize(7).font('Helvetica').fillColor('#555')
         .text(`${g.grade}: ${g.minPercentage}-${g.maxPercentage}%`, gX + 3, y + 4, { width: 79, align: 'center' });
       gX += 85;
-      if (gX > 500) { gX = gradeX; y += 18; }
+      if (gX > 480) { gX = gradeX; y += 18; }
     });
     y += 30;
   }
 
   // Signatures
-  y = Math.max(y, doc.page.height - 120);
+  y = Math.max(y, doc.page.height - 130);
   doc.moveTo(40, y + 30).lineTo(160, y + 30).stroke('#999');
   doc.moveTo(220, y + 30).lineTo(360, y + 30).stroke('#999');
   doc.moveTo(420, y + 30).lineTo(560, y + 30).stroke('#999');
   doc.fontSize(8).fillColor('#555')
-    .text("Class Teacher", 55, y + 35)
-    .text("Principal", 270, y + 35)
-    .text("Parent / Guardian", 435, y + 35);
+    .text('Class Teacher', 40, y + 35, { width: 120, align: 'center' })
+    .text('Principal', 220, y + 35, { width: 140, align: 'center' })
+    .text('Parent / Guardian', 420, y + 35, { width: 140, align: 'center' });
 
   doc.end();
   return bufferPromise;
 };
 
 // ─── Attendance Sheet PDF ──────────────────────────────────────────────────────
-const generateAttendanceSheet = async ({ school, className, section, month, students, workingDays, dates }) => {
-  const doc = createDoc({ size: 'A3', layout: 'landscape' });
+const generateAttendanceSheet = async ({ school, className, section, month, report, dates }) => {
+  const doc = createDoc({ layout: 'landscape', margin: 24 });
   const bufferPromise = bufferFromDoc(doc);
+  const [year, m] = month.split('-').map(Number);
+  const days = new Date(Date.UTC(year, m, 0)).getUTCDate();
+  const title = new Date(Date.UTC(year, m - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const LETTER = { present: 'P', absent: 'A', late: 'L', leave: 'LE', holiday: 'H' };
+  const COLOR = { present: '#16a34a', absent: '#dc2626', late: '#d97706', leave: '#0284c7' };
+  const X = 24, NAME = 130, ROLL = 26, SUM = 24, H = 14;
+  const DAY = (doc.page.width - 48 - NAME - ROLL - SUM * 5) / days;
+  const cell = (text, x, y, w, opt = {}) => doc.fontSize(opt.size || 7).fillColor(opt.color || '#111').font(opt.bold ? 'Helvetica-Bold' : 'Helvetica')
+    .text(String(text), x, y + 4, { width: w, align: opt.align || 'center', height: 9, ellipsis: true });
 
-  doc.fontSize(14).font('Helvetica-Bold').fillColor('#1a56db')
-    .text(`${school.name} - Attendance Sheet`, { align: 'center' });
-  doc.fontSize(10).fillColor('#333')
-    .text(`Class: ${className}${section ? ` - ${section}` : ''} | Month: ${month}`, { align: 'center' });
-  doc.moveDown();
+  const head = () => {
+    doc.fontSize(13).font('Helvetica-Bold').fillColor('#1a56db').text(school.name, X, 22, { width: doc.page.width - 48, align: 'center' });
+    doc.fontSize(9).font('Helvetica').fillColor('#333')
+      .text(`Attendance Register | ${className}${section ? ` - ${section}` : ''} | ${title} | Days marked: ${dates.length}`, X, 39, { width: doc.page.width - 48, align: 'center' });
+    const y = 56;
+    doc.rect(X, y, doc.page.width - 48, H).fill('#1a56db');
+    const o = { color: '#fff', bold: true };
+    cell('Roll', X, y, ROLL, o);
+    cell('Name', X + ROLL + 3, y, NAME, { ...o, align: 'left' });
+    for (let d = 1; d <= days; d++) cell(d, X + ROLL + NAME + (d - 1) * DAY, y, DAY, o);
+    ['P', 'A', 'L', 'LE', '%'].forEach((t, i) => cell(t, X + ROLL + NAME + days * DAY + i * SUM, y, SUM, o));
+    return y + H;
+  };
 
-  // Table headers: Name, Adm No, then date columns, Total P, Total A, %
-  // (simplified due to dynamic date count)
-  students.forEach((s, idx) => {
-    doc.fontSize(8).text(
-      `${idx + 1}. ${s.student.firstName} ${s.student.lastName || ''} | P:${s.present} | A:${s.absent} | L:${s.leave} | ${s.percentage}%`
-    );
+  let y = head();
+  report.forEach((r, idx) => {
+    if (y > doc.page.height - 40) { doc.addPage(); y = head(); }
+    if (idx % 2) doc.rect(X, y, doc.page.width - 48, H).fill('#f3f4f6');
+    cell(r.student.rollNumber || '-', X, y, ROLL);
+    cell(fullName(r.student), X + ROLL + 3, y, NAME - 4, { align: 'left' });
+    for (let d = 1; d <= days; d++) {
+      const st = r.records[`${month}-${String(d).padStart(2, '0')}`];
+      if (st) cell(LETTER[st] || '', X + ROLL + NAME + (d - 1) * DAY, y, DAY, { color: COLOR[st] });
+    }
+    [r.present, r.absent, r.late, r.leave, r.total ? Math.round(r.percentage) : '-'].forEach((v, i) =>
+      cell(v, X + ROLL + NAME + days * DAY + i * SUM, y, SUM, { bold: true }));
+    y += H;
   });
+  if (!report.length) doc.fontSize(10).fillColor('#666').text('No students found.', X, y + 10);
 
   doc.end();
   return bufferPromise;
@@ -289,62 +306,14 @@ const numberToWords = (num) => {
     return convert(Math.floor(n / 10000000)) + ' Crore' + (n % 10000000 ? ' ' + convert(n % 10000000) : '');
   };
 
-  return 'Rupees ' + convert(Math.floor(num)) + (num % 1 ? ' and Paise ' + Math.round((num % 1) * 100) : '');
+  const paise = Math.round((num - Math.floor(num)) * 100);
+  return 'Rupees ' + convert(Math.floor(num)) + (paise ? ' and ' + convert(paise) + ' Paise' : '');
 };
 
 // ─── Student ID Card ───────────────────────────────────────────────────────────
 // Each card: 85.6mm × 54mm (CR80 standard) — we fit 4 cards per A4 landscape page
 // Layout: left photo + QR, right name/details
 const generateStudentIDCards = async ({ school, students }) => {
-  const https = require('https');
-  const http  = require('http');
-
-  // Helper: fetch image URL → Buffer
-  const fetchImage = (url) => new Promise((resolve) => {
-    if (!url) return resolve(null);
-    try {
-      const proto = url.startsWith('https') ? https : http;
-      proto.get(url, (res) => {
-        const chunks = [];
-        res.on('data', c => chunks.push(c));
-        res.on('end', () => resolve(Buffer.concat(chunks)));
-        res.on('error', () => resolve(null));
-      }).on('error', () => resolve(null));
-    } catch { resolve(null); }
-  });
-
-  // Simple QR code as SVG-like pattern using pdfkit rectangles (no external lib)
-  // We encode student ID in a basic visual indicator block
-  const drawQRPlaceholder = (doc, x, y, size, text) => {
-    const cell = size / 12;
-    doc.rect(x, y, size, size).lineWidth(0.5).stroke('#333');
-    // finder pattern top-left
-    doc.rect(x + cell, y + cell, cell * 3, cell * 3).fill('#333');
-    doc.rect(x + cell + 0.5, y + cell + 0.5, cell * 3 - 1, cell * 3 - 1).fill('#fff');
-    doc.rect(x + cell * 1.5, y + cell * 1.5, cell * 2, cell * 2).fill('#333');
-    // finder pattern top-right
-    doc.rect(x + cell * 8, y + cell, cell * 3, cell * 3).fill('#333');
-    doc.rect(x + cell * 8 + 0.5, y + cell + 0.5, cell * 3 - 1, cell * 3 - 1).fill('#fff');
-    doc.rect(x + cell * 8.5, y + cell * 1.5, cell * 2, cell * 2).fill('#333');
-    // finder pattern bottom-left
-    doc.rect(x + cell, y + cell * 8, cell * 3, cell * 3).fill('#333');
-    doc.rect(x + cell + 0.5, y + cell * 8 + 0.5, cell * 3 - 1, cell * 3 - 1).fill('#fff');
-    doc.rect(x + cell * 1.5, y + cell * 8.5, cell * 2, cell * 2).fill('#333');
-    // random-looking data dots from student text hash
-    let hash = 0;
-    for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) & 0xffffffff;
-    for (let r = 4; r < 12; r++) {
-      for (let c = 4; c < 12; c++) {
-        if ((hash >> ((r * 12 + c) % 32)) & 1) {
-          doc.rect(x + c * cell, y + r * cell, cell - 0.5, cell - 0.5).fill('#333');
-        }
-      }
-    }
-    // ID text below QR
-    doc.fontSize(4).fillColor('#333').font('Helvetica')
-      .text(text, x, y + size + 1, { width: size, align: 'center' });
-  };
-
   // Card dimensions in points (72 pt = 1 inch; 85.6mm ≈ 242pt, 54mm ≈ 153pt)
   const CARD_W = 242;
   const CARD_H = 153;
@@ -410,18 +379,18 @@ const generateStudentIDCards = async ({ school, students }) => {
       try {
         doc.image(photoBuffer, photoX + 1, photoY + 1, { width: photoW - 2, height: photoH - 2, cover: [photoW - 2, photoH - 2] });
       } catch (_) {
-        doc.fontSize(18).fillColor('#ccc').text('👤', photoX + 12, photoY + 18);
+        doc.fontSize(8).fillColor('#a0aec0').text('PHOTO', photoX, photoY + 26, { width: photoW, align: 'center' });
       }
     } else {
       doc.rect(photoX + 1, photoY + 1, photoW - 2, photoH - 2).fill('#f0f4ff');
-      doc.fontSize(18).fillColor('#a0aec0').font('Helvetica').text('👤', photoX + 14, photoY + 16);
+      doc.fontSize(8).fillColor('#a0aec0').font('Helvetica').text('PHOTO', photoX, photoY + 26, { width: photoW, align: 'center' });
     }
 
     // Blood group badge on photo
     if (student.bloodGroup && student.bloodGroup !== 'Unknown') {
       doc.rect(photoX, photoY + photoH - 14, photoW, 14).fill('#dc2626');
       doc.fontSize(6.5).fillColor('#fff').font('Helvetica-Bold')
-        .text(`🩸 ${student.bloodGroup}`, photoX, photoY + photoH - 10, { width: photoW, align: 'center' });
+        .text(`Blood: ${student.bloodGroup}`, photoX, photoY + photoH - 10, { width: photoW, align: 'center' });
     }
 
     // ── Details area ──
@@ -439,6 +408,8 @@ const generateStudentIDCards = async ({ school, students }) => {
       ['Class', `${student.className || '-'}${student.section ? ' ' + student.section : ''}`],
       ['Roll',  student.rollNumber || '-'],
       ['Year',  student.academicYear || '-'],
+      ['DOB',   fmtDay(student.dateOfBirth)],
+      ['Phone', student.guardians?.find(g => g.mobile)?.mobile || '-'],
     ];
 
     detailRows.forEach(([label, value]) => {
@@ -452,8 +423,9 @@ const generateStudentIDCards = async ({ school, students }) => {
     // QR code area
     const qrSize = 34;
     const qrX = cx + CARD_W - qrSize - 6;
-    const qrY = cy + 34;
-    drawQRPlaceholder(doc, qrX, qrY, qrSize, student.admissionNumber || student._id?.toString() || 'ID');
+    const qrY = cy + 62;
+    // Scans as the admission number
+    doc.image(await QRCode.toBuffer(String(student.admissionNumber), { margin: 0, width: 200 }), qrX, qrY, { width: qrSize });
 
     // ── Footer bar ──
     const footY = cy + CARD_H - 18;
@@ -469,7 +441,106 @@ const generateStudentIDCards = async ({ school, students }) => {
   return bufferPromise;
 };
 
+// ─── Certificates: bonafide, character, transfer ──────────────────────────────
+const generateCertificate = async ({ school, student, type, purpose }) => {
+  const doc = createDoc();
+  const bufferPromise = bufferFromDoc(doc);
+  const titles = { bonafide: 'BONAFIDE CERTIFICATE', character: 'CHARACTER CERTIFICATE', tc: 'TRANSFER CERTIFICATE' };
+  let y = drawSchoolHeader(doc, school, titles[type]);
+  const codes = [school.affiliationNumber && `Affiliation No: ${school.affiliationNumber}`, school.udiseCode && `UDISE: ${school.udiseCode}`].filter(Boolean).join('   ');
+  if (codes) doc.fontSize(8).fillColor('#555').text(codes, 40, y, { width: 515, align: 'center' });
+  y += 18;
+
+  const name = fullName(student);
+  const by = (rel) => student.guardians?.find(g => g.relation === rel)?.name;
+  const className = [student.class?.name, student.section].filter(Boolean).join(' - ');
+  const t = student.transferDetails || {};
+  doc.fontSize(10).fillColor('#333').font('Helvetica');
+  if (type === 'tc') doc.text(`TC No: ${t.tcNumber}`, 40, y);
+  doc.text(`Date: ${type === 'tc' ? fmtDay(t.date) : fmtMoment(new Date())}`, 380, y, { width: 175, align: 'right' });
+  y += 30;
+
+  if (type === 'tc') {
+    const rows = [
+      ['Name of the student', name], ["Father's name", by('father')], ["Mother's name", by('mother')],
+      ...(by('guardian') ? [["Guardian's name", by('guardian')]] : []),
+      ['Admission number', student.admissionNumber], ['Date of birth', fmtDay(student.dateOfBirth)],
+      ['Gender', upper(student.gender)], ['Nationality', student.nationality], ['Category', student.category],
+      ['Date of admission', fmtDay(student.admissionDate)], ['Class last studied', className],
+      ['Academic session', student.academicYear], ['Date of leaving', fmtDay(t.date)],
+      ['Reason for leaving', t.reason], ['School joining next', t.toSchool], ['General conduct', t.conduct]
+    ];
+    rows.forEach(([label, value], i) => {
+      if (i % 2 === 0) doc.rect(40, y, 515, 24).fill('#f9fafb');
+      doc.fontSize(10).fillColor('#555').font('Helvetica').text(`${i + 1}. ${label}`, 48, y + 7, { width: 200 });
+      doc.fillColor('#000').font('Helvetica-Bold').text(String(value || '-'), 255, y + 7, { width: 290, height: 13, ellipsis: true });
+      y += 24;
+    });
+    doc.fontSize(9).fillColor('#333').font('Helvetica').text('Certified that the above information is as per the school records.', 48, y + 14);
+  } else {
+    // Wording follows the student's gender; neutral when it is "other"
+    const [child, he, his] = { male: ['son', 'He', 'His'], female: ['daughter', 'She', 'Her'] }[student.gender] || ['child', 'The student', 'Their'];
+    const parents = [by('father') || by('guardian'), by('mother')].filter(Boolean).join(' and ');
+    const left = student.status !== 'active';
+    const body = type === 'bonafide'
+      ? `This is to certify that ${name}, ${child} of ${parents || '-'}, ${left ? 'was' : 'is'} a bonafide student of this school. ${he} ${left ? 'studied' : 'is studying'} in ${className} during the academic session ${student.academicYear}. As per the school records, ${his.toLowerCase()} admission number is ${student.admissionNumber} and date of birth is ${fmtDay(student.dateOfBirth)}.`
+      : `This is to certify that ${name}, ${child} of ${parents || '-'}, admission number ${student.admissionNumber}, ${left ? 'was' : 'has been'} a student of this school${left ? '' : ` since ${fmtDay(student.admissionDate)}`}, in ${className}, session ${student.academicYear}. To the best of our knowledge, ${he === 'The student' ? 'the student' : he.toLowerCase()} bears a good moral character.`;
+    doc.fontSize(12).fillColor('#111').text(body, 50, y + 20, { width: 495, align: 'justify', lineGap: 8 });
+    if (purpose) doc.moveDown().text(`This certificate is issued for ${String(purpose).slice(0, 150)}.`, { width: 495, lineGap: 8 });
+  }
+
+  const sy = doc.page.height - 130;
+  doc.moveTo(50, sy).lineTo(190, sy).moveTo(400, sy).lineTo(545, sy).stroke('#999');
+  doc.fontSize(9).fillColor('#555').text('Prepared by', 50, sy + 6, { width: 140, align: 'center' });
+  doc.text(school.principalName ? `${school.principalName}, Principal` : 'Principal', 390, sy + 6, { width: 165, align: 'center' });
+  doc.fontSize(8).text('(School Seal)', 220, sy + 6, { width: 150, align: 'center' });
+  doc.end();
+  return bufferPromise;
+};
+
+// ─── Payslip ───────────────────────────────────────────────────────────────────
+const generatePayslip = async ({ school, teacher, record }) => {
+  const doc = createDoc();
+  const bufferPromise = bufferFromDoc(doc);
+  const [y0, m] = record.month.split('-').map(Number);
+  const title = new Date(Date.UTC(y0, m - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  let y = drawSchoolHeader(doc, school, `PAYSLIP - ${title.toUpperCase()}`) + 10;
+  const acc = teacher.bankDetails?.accountNumber;
+  y = infoRows(doc, y, [
+    ['Employee', fullName(teacher), 'Employee ID', teacher.employeeId],
+    ['Designation', upper(teacher.designation), 'Bank A/C', acc ? `XXXX${acc.slice(-4)}` : '-'],
+    ['Status', upper(record.status), 'Paid On', record.paidDate ? fmtDay(record.paidDate) : '-']
+  ]) + 18;
+
+  const a = record.allowances || {}, d = record.deductions || {};
+  const left = [['Basic Salary', record.basicSalary], ['HRA', a.hra], ['DA', a.da], ['TA', a.ta], ['Other Allowance', a.other]].filter((r, i) => i === 0 || r[1]);
+  const right = [['Provident Fund', d.pf], ['Tax', d.tax], [record.absentDays ? `Absence / Other (${record.absentDays} days)` : 'Other', d.other]].filter(r => r[1]);
+  doc.rect(30, y, 267, 22).fill('#1a56db'); doc.rect(298, y, 267, 22).fill('#1a56db');
+  doc.fontSize(9).fillColor('#fff').font('Helvetica-Bold').text('Earnings', 38, y + 7).text('Deductions', 306, y + 7);
+  y += 22;
+  for (let i = 0; i < Math.max(left.length, right.length, 1); i++) {
+    [[left[i], 38], [right[i], 306]].forEach(([r, x]) => {
+      if (!r) return;
+      doc.fontSize(9).fillColor('#333').font('Helvetica').text(r[0], x, y + 7, { width: 165 });
+      doc.text(rs(r[1]), x + 165, y + 7, { width: 86, align: 'right' });
+    });
+    y += 22;
+  }
+  doc.rect(30, y, 267, 22).fill('#f3f4f6'); doc.rect(298, y, 267, 22).fill('#f3f4f6');
+  doc.fontSize(9).fillColor('#000').font('Helvetica-Bold').text('Gross', 38, y + 7).text(rs(record.totalSalary), 203, y + 7, { width: 86, align: 'right' });
+  doc.text('Total Deductions', 306, y + 7).text(rs((record.totalSalary || 0) - (record.netSalary || 0)), 471, y + 7, { width: 86, align: 'right' });
+  y += 34;
+  doc.rect(30, y, 535, 30).fillAndStroke('#e8f0fe', '#1a56db');
+  doc.fontSize(12).fillColor('#1a56db').text(`Net Pay: ${rs(record.netSalary)}`, 40, y + 9);
+  doc.fontSize(9).fillColor('#333').font('Helvetica').text(`${numberToWords(record.netSalary)} Only`, 40, y + 42, { width: 515 });
+  doc.fontSize(7).fillColor('#999').text('This is a computer-generated payslip and does not need a signature.', 40, y + 80, { width: 515, align: 'center' });
+  doc.end();
+  return bufferPromise;
+};
+
 module.exports = {
+  generateCertificate,
+  generatePayslip,
   generateFeeReceipt,
   generateReportCard,
   generateAttendanceSheet,

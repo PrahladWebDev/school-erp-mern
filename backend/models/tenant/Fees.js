@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { todayKey } = require('../../utils/dates');
 
 // ─── FEE STRUCTURE ─────────────────────────────────────────────────────────────
 const feeStructureSchema = new mongoose.Schema({
@@ -40,9 +41,10 @@ const feeStructureSchema = new mongoose.Schema({
   createdByRole: { type: String }
 }, { timestamps: true });
 
-// Auto-calc total
+// Total for the full year (monthly = 12 instalments, quarterly = 4)
+const TIMES = { one_time: 1, yearly: 1, quarterly: 4, monthly: 12 };
 feeStructureSchema.pre('save', function (next) {
-  this.totalAmount = this.feeItems.reduce((sum, item) => sum + item.amount, 0);
+  this.totalAmount = this.feeItems.reduce((sum, item) => sum + item.amount * (TIMES[item.frequency] || 1), 0);
   next();
 });
 
@@ -58,10 +60,11 @@ const paymentHistorySchema = new mongoose.Schema({
   transactionId: { type: String, trim: true },
   chequeNumber: { type: String },
   bankName: { type: String },
-  receiptNumber: { type: String, unique: true },
+  receiptNumber: { type: String },
   collectedBy: { type: mongoose.Schema.Types.ObjectId },
   remarks: { type: String },
-  isRefund: { type: Boolean, default: false }
+  isRefund: { type: Boolean, default: false },
+  isCancelled: { type: Boolean, default: false } // receipt was cancelled
 }, { _id: true });
 
 const feePaymentSchema = new mongoose.Schema({
@@ -79,6 +82,7 @@ const feePaymentSchema = new mongoose.Schema({
   feeStructureId: { type: mongoose.Schema.Types.ObjectId, ref: 'FeeStructure' },
   feeType: { type: String },
   feeLabel: { type: String },
+  period: { type: String }, // instalment, e.g. 'Apr 2026'
   totalAmount: { type: Number, required: true },
   paidAmount: { type: Number, default: 0 },
   dueAmount: { type: Number },
@@ -97,27 +101,24 @@ const feePaymentSchema = new mongoose.Schema({
   createdBy: { type: mongoose.Schema.Types.ObjectId }
 }, {
   timestamps: true,
+  optimisticConcurrency: true, // two cashiers cannot overwrite each other
   toJSON: { virtuals: true }
 });
 
-// Auto-calc due
+// Auto-calc paid, due and status
 feePaymentSchema.pre('save', function (next) {
-  this.paidAmount = this.paymentHistory
-    .filter(p => !p.isRefund)
-    .reduce((sum, p) => sum + p.amount, 0);
-  const refunds = this.paymentHistory
-    .filter(p => p.isRefund)
-    .reduce((sum, p) => sum + p.amount, 0);
-  this.paidAmount = Math.max(0, this.paidAmount - refunds);
-  this.dueAmount = Math.max(0, this.totalAmount - this.discount - this.scholarship - this.paidAmount);
+  const paise = (n) => Math.round((n || 0) * 100);
+  const paid = this.paymentHistory
+    .filter(p => !p.isCancelled)
+    .reduce((sum, p) => sum + (p.isRefund ? -paise(p.amount) : paise(p.amount)), 0);
+  const payable = paise(this.totalAmount) + paise(this.lateFee) - paise(this.discount) - paise(this.scholarship);
+  this.paidAmount = Math.max(0, paid) / 100;
+  this.dueAmount = Math.max(0, payable - Math.max(0, paid)) / 100;
 
-  if (this.paidAmount === 0) this.status = 'pending';
-  else if (this.dueAmount === 0) this.status = 'paid';
-  else this.status = 'partial';
-
-  if (this.dueDate && this.dueAmount > 0 && new Date() > this.dueDate) {
-    this.status = 'overdue';
-  }
+  if (this.dueAmount === 0) this.status = this.paidAmount > 0 ? 'paid' : 'waived';
+  // The due date itself is still on time; overdue starts the next day
+  else if (this.dueDate && this.dueDate < todayKey()) this.status = 'overdue';
+  else this.status = this.paidAmount > 0 ? 'partial' : 'pending';
   next();
 });
 
@@ -125,12 +126,8 @@ feePaymentSchema.index({ studentId: 1, academicYear: 1 });
 feePaymentSchema.index({ status: 1, academicYear: 1 });
 feePaymentSchema.index({ classId: 1, academicYear: 1 });
 
-// Auto-generate receipt number
-feePaymentSchema.methods.generateReceipt = async function () {
-  const year = new Date().getFullYear().toString().slice(-2);
-  const count = await this.constructor.countDocuments();
-  return `RCP${year}${String(count + 1).padStart(6, '0')}`;
-};
+feePaymentSchema.index({ 'paymentHistory.receiptNumber': 1 });
+feePaymentSchema.index({ feeStructureId: 1, studentId: 1 });
 
 module.exports = {
   FeeStructureModel: (conn) => conn.model('FeeStructure', feeStructureSchema),

@@ -12,15 +12,15 @@ const ROLE_REDIRECTS = {
   student:      '/student/dashboard',
 };
 
-// Fixed-credential accounts created by backend/scripts/seedDatabase.js.
+// Demo logins show only when REACT_APP_SHOW_DEMO=true. Remove that line from
+// .env.production before a real school uses this site. The super admin is never listed.
+const SHOW_DEMO = process.env.REACT_APP_SHOW_DEMO === 'true';
+
+// Fixed-credential accounts created by backend/utils/seeder.js.
 // Student & parent logins use a dynamically generated admission number, so
 // they can't be listed here — they're printed to the console when the
 // seed script runs instead.
 const DEMO_ACCOUNTS = [
-  {
-    label: 'Super Admin', email: 'superadmin@schoolerp.com', password: 'SuperAdmin@123',
-    icon: '👑', color: '#d97706', bg: '#fffbeb',
-  },
   {
     label: 'School Admin (DEMO2024)', email: 'admin@gramvidyalaya.in', password: 'Admin@1234',
     icon: '🏫', color: '#16a34a', bg: '#f0fdf4',
@@ -169,8 +169,8 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Demo credentials — all seeded accounts */}
-          <div style={{ marginTop: 28, padding: 16, background: 'var(--gray-50)', borderRadius: 12, border: '1px solid var(--gray-200)' }}>
+          {/* Demo credentials */}
+          {SHOW_DEMO && <div style={{ marginTop: 28, padding: 16, background: 'var(--gray-50)', borderRadius: 12, border: '1px solid var(--gray-200)' }}>
             <p style={{ fontSize: '0.72rem', color: 'var(--gray-400)', marginBottom: 10, textAlign: 'center', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Demo Credentials
             </p>
@@ -207,7 +207,7 @@ export default function LoginPage() {
             <p style={{ fontSize: '0.65rem', color: 'var(--gray-300)', marginTop: 10, textAlign: 'center', lineHeight: 1.5 }}>
               Student & parent accounts use an auto-generated admission number in their email (e.g. adm2600001@demo2024.school), password <code>Student@1234</code> / <code>Parent@1234</code> — printed to the console when the seed script runs.
             </p>
-          </div>
+          </div>}
         </div>
       </div>
 

@@ -4,9 +4,10 @@ const express = require('express');
 const router = express.Router();
 const ctrl = require('../controllers/superAdminController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
+const auditMiddleware = require('../middleware/auditMiddleware');
 const { validate, SCHEMAS } = require('../middleware/validateMiddleware');
 
-router.use(protect, restrictTo('super_admin'));
+router.use(protect, restrictTo('super_admin'), auditMiddleware);
 
 router.get('/dashboard', ctrl.getDashboard);
 router.get('/schools', ctrl.getAllSchools);

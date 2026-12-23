@@ -19,9 +19,10 @@ const getModuleFromPath = (path) => {
     'notice-board': 'notice_board', 'parents': 'parent', 'accounting': 'accounting',
     'classes': 'class', 'timetable': 'timetable', 'leaves': 'leave',
     'scholarships': 'scholarship', 'reports': 'report', 'auth': 'auth',
-    'schools': 'school', 'super-admin': 'user', 'notifications': 'notification'
+    'schools': 'school', 'super-admin': 'user', 'notifications': 'notification',
+    'enquiries': 'admission', 'calendar': 'calendar', 'library': 'library', 'transport': 'transport'
   };
-  return moduleMap[segments[1]] || segments[1] || 'unknown';
+  return moduleMap[(segments[1] || '').split('?')[0]] || segments[1] || 'unknown';
 };
 
 const auditMiddleware = (req, res, next) => {

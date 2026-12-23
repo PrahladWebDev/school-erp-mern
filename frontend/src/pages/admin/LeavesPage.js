@@ -1,16 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { leaveAPI } from '../../api';
+import { useSelector } from 'react-redux';
 import { Card, PageLoader, EmptyState, Tabs } from '../../components/common';
+import { MyLeaves } from '../shared/FamilyViews';
 import toast from 'react-hot-toast';
 
 export default function LeavesPage() {
+  const { user } = useSelector(s => s.auth);
+  const isTeacher = user?.role === 'teacher';
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('pending');
+  const [tab, setTab] = useState('pending'); // 'mine' = a teacher's own leave
   const [rejectModal, setRejectModal] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
 
   const load = async () => {
+    if (tab === 'mine') return;
     setLoading(true);
     try {
       const { data } = await leaveAPI.getAll({ status: tab, limit: 50 });
@@ -45,6 +50,7 @@ export default function LeavesPage() {
     { key: 'pending', label: '⏳ Pending' },
     { key: 'approved', label: '✅ Approved' },
     { key: 'rejected', label: '❌ Rejected' },
+    ...(isTeacher ? [{ key: 'mine', label: '🙋 My Leave' }] : []),
   ];
 
   return (
@@ -52,13 +58,13 @@ export default function LeavesPage() {
       <div className="page-header">
         <div className="page-header-left">
           <h1>Leave Management</h1>
-          <p>Review and approve leave applications</p>
+          <p>{isTeacher ? 'Approve student leave, or apply for your own' : 'Review and approve leave applications'}</p>
         </div>
       </div>
 
       <div className="mb-4"><Tabs tabs={TABS} activeTab={tab} onTab={t => setTab(t)} /></div>
 
-      {loading ? <PageLoader />
+      {tab === 'mine' ? <MyLeaves mine /> : loading ? <PageLoader />
         : leaves.length === 0
           ? <EmptyState icon="📋" title={`No ${tab} leaves`} description="Leave applications will appear here" />
           : <Card title={`${tab.charAt(0).toUpperCase() + tab.slice(1)} Leaves (${leaves.length})`}>
@@ -91,7 +97,7 @@ export default function LeavesPage() {
                         {lv.applicantName || lv.applicantId || '—'}
                         <br />
                         <span style={{ fontSize: '0.75rem', color: 'var(--gray-400)', textTransform: 'capitalize' }}>
-                          {lv.applicantType}
+                          {lv.applicantType}{lv.classId?.name ? ` · ${lv.classId.name}` : ''}
                         </span>
                       </td>
                       <td style={{ textTransform: 'capitalize' }}>{lv.leaveType}</td>

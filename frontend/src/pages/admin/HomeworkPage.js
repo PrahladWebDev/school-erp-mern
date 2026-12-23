@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { homeworkAPI, classAPI } from '../../api';
 import { Card, PageLoader, EmptyState, Modal, SearchInput } from '../../components/common';
+import { todayStr } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function HomeworkPage() {
@@ -99,7 +100,7 @@ export default function HomeworkPage() {
             <input className="form-input" value={form.subject} onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} placeholder="Mathematics" />
           </div>
           <div className="form-group"><label className="form-label">Due Date *</label>
-            <input className="form-input" type="date" value={form.dueDate} min={new Date().toISOString().split('T')[0]} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} />
+            <input className="form-input" type="date" value={form.dueDate} min={todayStr()} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} />
           </div>
           <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label">Title *</label>
             <input className="form-input" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Homework title" />

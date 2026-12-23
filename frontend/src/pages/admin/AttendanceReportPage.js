@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { attendanceAPI, classAPI } from '../../api';
+import { attendanceAPI, classAPI, reportAPI } from '../../api';
 import { Card, PageLoader, ProgressBar } from '../../components/common';
+import { downloadPdf, errMsg } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function AttendanceReportPage() {
@@ -34,14 +35,14 @@ export default function AttendanceReportPage() {
       const raw = data.data.report || [];
       setReport({
         workingDays: data.data.workingDays || 0,
-        avgAttendance: raw.length > 0 ? Math.round(raw.reduce((s, r) => s + r.percentage, 0) / raw.length) : 0,
+        avgAttendance: (() => { const seen = raw.filter(r => r.total > 0); return seen.length ? Math.round(seen.reduce((s, r) => s + r.percentage, 0) / seen.length) : 0; })(),
         students: raw.map(r => ({
           studentId: r.student?._id,
           admissionNumber: r.student?.admissionNumber,
           name: `${r.student?.firstName} ${r.student?.lastName || ''}`.trim(),
           present: r.present + (r.late || 0),
           absent: r.absent,
-          percentage: r.percentage
+          leave: r.leave, total: r.total, percentage: r.percentage
         }))
       });
     } catch { toast.error('Failed to load report'); }
@@ -56,6 +57,7 @@ export default function AttendanceReportPage() {
     <div>
       <div className="page-header">
         <div className="page-header-left"><h1>Attendance Report</h1></div>
+        {report && <button className="btn btn-outline" onClick={() => downloadPdf(reportAPI.getAttendanceSheet({ classId: form.classId, section: form.section || undefined, month: form.month }), `attendance-${form.month}.pdf`).catch(err => toast.error(errMsg(err)))}>⬇ Register PDF</button>}
       </div>
 
       <Card title="Filter">
@@ -87,17 +89,17 @@ export default function AttendanceReportPage() {
       {loading ? <PageLoader /> : report ? (
         <>
           <div className="grid-4 mb-5 mt-4">
-            <div className="stat-card"><div className="stat-icon" style={{ background:'#e8f0fe',color:'#1e3a5f' }}>📅</div><div className="stat-info"><div className="stat-value">{workingDays}</div><div className="stat-label">Working Days</div></div></div>
+            <div className="stat-card"><div className="stat-icon" style={{ background:'#e8f0fe',color:'#1e3a5f' }}>📅</div><div className="stat-info"><div className="stat-value">{workingDays}</div><div className="stat-label">Days Marked</div></div></div>
             <div className="stat-card"><div className="stat-icon" style={{ background:'#f0fdf4',color:'#16a34a' }}>👨‍🎓</div><div className="stat-info"><div className="stat-value">{studentRows.length}</div><div className="stat-label">Students</div></div></div>
             <div className="stat-card"><div className="stat-icon" style={{ background:'#f0fdf4',color:'#16a34a' }}>✅</div><div className="stat-info"><div className="stat-value">{report.avgAttendance || 0}%</div><div className="stat-label">Avg Attendance</div></div></div>
-            <div className="stat-card"><div className="stat-icon" style={{ background:'#fef2f2',color:'#dc2626' }}>⚠️</div><div className="stat-info"><div className="stat-value">{studentRows.filter(s => s.percentage < 75).length}</div><div className="stat-label">Below 75%</div></div></div>
+            <div className="stat-card"><div className="stat-icon" style={{ background:'#fef2f2',color:'#dc2626' }}>⚠️</div><div className="stat-info"><div className="stat-value">{studentRows.filter(s => s.total > 0 && s.percentage < 75).length}</div><div className="stat-label">Below 75%</div></div></div>
           </div>
 
           <Card title="Student-wise Report">
             <div className="table-wrapper">
               <table>
                 <thead>
-                  <tr><th>#</th><th>Adm. No</th><th>Name</th><th>Present</th><th>Absent</th><th>Total</th><th>Attendance %</th></tr>
+                  <tr><th>#</th><th>Adm. No</th><th>Name</th><th>Present</th><th>Absent</th><th>Leave</th><th>Days marked</th><th>Attendance %</th></tr>
                 </thead>
                 <tbody>
                   {studentRows.map((s, i) => (
@@ -107,10 +109,11 @@ export default function AttendanceReportPage() {
                       <td style={{ fontWeight: 500 }}>{s.name}</td>
                       <td style={{ color: 'var(--success)', fontWeight: 500 }}>{s.present}</td>
                       <td style={{ color: 'var(--danger)', fontWeight: 500 }}>{s.absent}</td>
-                      <td>{s.present + s.absent}</td>
+                      <td>{s.leave}</td>
+                      <td>{s.total}</td>
                       <td style={{ minWidth: 140 }}>
                         <ProgressBar value={s.percentage || 0} />
-                        {s.percentage < 75 && <span style={{ fontSize: '0.7rem', color: 'var(--danger)' }}>⚠️ Below 75%</span>}
+                        {s.total > 0 && s.percentage < 75 && <span style={{ fontSize: '0.7rem', color: 'var(--danger)' }}>⚠️ Below 75%</span>}
                       </td>
                     </tr>
                   ))}

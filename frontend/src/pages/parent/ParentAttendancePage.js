@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { attendanceAPI, parentAPI } from '../../api';
+import { attendanceAPI } from '../../api';
+import { useChildren, ChildPicker, NoChild } from '../../components/common/forms';
+import { fmtDate } from '../../utils/helpers';
 import { Card, PageLoader, ProgressBar } from '../../components/common';
 import toast from 'react-hot-toast';
 
@@ -11,27 +13,15 @@ const STATUS_BADGE = {
 };
 
 export default function ParentAttendancePage() {
-  const [children, setChildren] = useState([]);
-  const [selectedChild, setSelectedChild] = useState(null);
+  const kids = useChildren();
+  const selectedChild = kids.child;
   const [records, setRecords] = useState([]);
   const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
-
-  useEffect(() => {
-    parentAPI.getChildren()
-      .then(r => {
-        const list = r.data.data.children || [];
-        setChildren(list);
-        if (list.length > 0) setSelectedChild(list[0]);
-      })
-      .catch(() => toast.error('Failed to load child info'))
-      .finally(() => setLoading(false));
-  }, []);
 
   useEffect(() => {
     if (!selectedChild?._id) return;
@@ -44,45 +34,25 @@ export default function ParentAttendancePage() {
       })
       .catch(() => toast.error('Failed to load attendance'))
       .finally(() => setRecordsLoading(false));
-  }, [selectedChild, month]);
+  }, [selectedChild?._id, month]);
 
   const pct = summary?.percentage ?? 0;
   const sortedRecords = [...records].sort((a, b) => new Date(b.date) - new Date(a.date));
 
-  if (loading) return <PageLoader />;
+  if (kids.loading) return <PageLoader />;
+  if (!selectedChild) return <NoChild />;
 
   return (
     <div>
       <div className="page-header">
         <div className="page-header-left">
           <h1>Child Attendance</h1>
-          {children.length > 1 && (
-            <select className="form-select" style={{ marginTop: 6, width: 200 }}
-              value={selectedChild?._id || ''}
-              onChange={e => setSelectedChild(children.find(c => c._id === e.target.value))}>
-              {children.map(c => (
-                <option key={c._id} value={c._id}>{c.firstName} {c.lastName}</option>
-              ))}
-            </select>
-          )}
         </div>
         <input className="form-input" type="month" value={month}
           onChange={e => setMonth(e.target.value)} style={{ width: 180 }} />
       </div>
 
-      {selectedChild && (
-        <div className="card mb-4" style={{ padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>
-            {selectedChild.firstName?.[0]}{selectedChild.lastName?.[0]}
-          </div>
-          <div>
-            <div style={{ fontWeight: 600 }}>{selectedChild.firstName} {selectedChild.lastName}</div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--gray-400)' }}>
-              {selectedChild.class?.name || ''} {selectedChild.section ? `· Section ${selectedChild.section}` : ''} · {selectedChild.admissionNumber}
-            </div>
-          </div>
-        </div>
-      )}
+      <ChildPicker {...kids} />
 
       {recordsLoading ? <PageLoader /> : (
         <>
@@ -107,7 +77,7 @@ export default function ParentAttendancePage() {
 
           <Card title="Attendance Overview">
             <ProgressBar value={pct} />
-            {pct < 75 && (
+            {summary?.total > 0 && pct < 75 && (
               <p style={{ color: 'var(--danger)', fontSize: '0.875rem', marginTop: 12 }}>
                 ⚠️ Attendance is below 75%. Please ensure regular attendance.
               </p>
@@ -125,8 +95,8 @@ export default function ParentAttendancePage() {
                     <tbody>
                       {sortedRecords.map((r, i) => (
                         <tr key={i}>
-                          <td>{new Date(r.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
-                          <td style={{ color: 'var(--gray-500)' }}>{new Date(r.date).toLocaleDateString('en-IN', { weekday: 'long' })}</td>
+                          <td>{fmtDate(r.date)}</td>
+                          <td style={{ color: 'var(--gray-500)' }}>{new Date(r.date).toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'UTC' })}</td>
                           <td>
                             <span className={`badge ${STATUS_BADGE[r.status] || 'badge-gray'}`} style={{ textTransform: 'capitalize' }}>
                               {r.status}

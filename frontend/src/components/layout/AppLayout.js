@@ -5,9 +5,11 @@ import { toggleSidebar, toggleMobileSidebar, closeMobileSidebar, setSidebarColla
 import { loadAppSettings } from '../../pages/shared/ProfileSettingsPage';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+import ForcePasswordChange from './ForcePasswordChange';
 
 export default function AppLayout() {
   const dispatch = useDispatch();
+  const { user } = useSelector(s => s.auth);
   const { sidebarCollapsed, mobileSidebarOpen } = useSelector(s => s.ui);
 
   // Apply compact sidebar setting from user's app settings on mount
@@ -17,6 +19,8 @@ export default function AppLayout() {
       dispatch(setSidebarCollapsed(true));
     }
   }, [dispatch]);
+
+  if (user?.mustChangePassword) return <ForcePasswordChange />;
 
   return (
     <div className="app-layout">

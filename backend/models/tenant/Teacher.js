@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { nextSeq, maxSuffix, yy } = require('../../utils/counter');
 
 const salaryRecordSchema = new mongoose.Schema({
   month: { type: String, required: true }, // e.g. "2024-01"
@@ -29,6 +30,8 @@ const salaryRecordSchema = new mongoose.Schema({
     enum: ['pending', 'paid'],
     default: 'pending'
   },
+  absentDays: { type: Number, default: 0 },
+  expenseId: { type: mongoose.Schema.Types.ObjectId }, // set when paid
   remarks: { type: String }
 }, { _id: true });
 
@@ -49,6 +52,7 @@ const teacherSchema = new mongoose.Schema({
     required: true
   },
   dateOfBirth: { type: Date },
+  bloodGroup: { type: String, trim: true },
   aadharNumber: { type: String, trim: true },
   religion: { type: String, trim: true },
   category: {
@@ -76,6 +80,7 @@ const teacherSchema = new mongoose.Schema({
 
   // Professional
   qualification: { type: String, required: true, trim: true },
+  department: { type: String, trim: true },
   specialization: { type: String, trim: true },
   experience: { type: Number, default: 0 }, // years
   designation: {
@@ -149,15 +154,16 @@ teacherSchema.virtual('fullName').get(function () {
   return `${this.firstName} ${this.lastName || ''}`.trim();
 });
 
-teacherSchema.index({ employeeId: 1 });
 teacherSchema.index({ status: 1 });
 teacherSchema.index({ firstName: 'text', lastName: 'text', employeeId: 'text' });
 
 teacherSchema.pre('save', async function (next) {
   if (!this.employeeId) {
-    const year = new Date().getFullYear().toString().slice(-2);
-    const count = await this.constructor.countDocuments();
-    this.employeeId = `EMP${year}${String(count + 1).padStart(3, '0')}`;
+    const Model = this.constructor;
+    const prefix = `EMP${yy()}`;
+    const seq = await nextSeq(Model.db, `employee-${yy()}`, async () =>
+      maxSuffix(await Model.distinct('employeeId', { employeeId: new RegExp(`^${prefix}`) }), prefix));
+    this.employeeId = `${prefix}${String(seq).padStart(3, '0')}`;
   }
   next();
 });

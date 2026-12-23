@@ -158,8 +158,8 @@ POST /super-admin/schools
 ## Security Checklist
 - [x] JWT with short expiry (7d access, 30d refresh)
 - [x] Bcrypt password hashing (12 rounds)
-- [x] Rate limiting (100 req/15min global, 20 req/15min auth)
-- [x] Account lockout after 5 failed attempts
+- [x] Rate limiting (2000 req/15min per user, set with API_RATE_LIMIT)
+- [x] 10 wrong passwords per account and address, then a 15 minute wait
 - [x] MongoDB injection sanitization
 - [x] Helmet security headers
 - [x] CORS configured
@@ -171,6 +171,23 @@ POST /super-admin/schools
 - [ ] Enable HTTPS in production
 - [ ] Set strong JWT secrets (64+ chars)
 - [ ] Restrict MongoDB network access
+
+- [ ] Change the seeded super admin and demo passwords
+- [ ] Remove REACT_APP_SHOW_DEMO=true from frontend/.env.production before a real school uses the site
+
+---
+
+## Data Updates After Deploy
+
+Each school's database is repaired once, the first time it is opened after an
+update (`utils/tenantMigrations.js`). The old records are
+copied to `before_v1_*` collections in the same database first; delete those later.
+
+If a school looked empty after it was renamed in an older version:
+```bash
+node utils/findLostSchoolData.js                          # list only
+node utils/findLostSchoolData.js link SCHOOLCODE DBNAME   # reconnect
+```
 
 ---
 
@@ -210,4 +227,6 @@ Log retention:
 | CLIENT_URL | Yes | Frontend URL for CORS |
 | SUPER_ADMIN_EMAIL | No | Seeder: super admin email |
 | SUPER_ADMIN_PASSWORD | No | Seeder: super admin password |
+| API_RATE_LIMIT | No | Requests per user per 15 min (default: 2000) |
+| SMTP_HOST, SMTP_PORT, SMTP_EMAIL, SMTP_PASSWORD | For email | "Forgot password" emails |
 | BCRYPT_SALT_ROUNDS | No | Password hashing rounds (default: 12) |

@@ -1,27 +1,33 @@
 import React, { useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
 import { homeworkAPI } from '../../api';
 import { Card, PageLoader, EmptyState } from '../../components/common';
+import { useChildren, ChildPicker, NoChild } from '../../components/common/forms';
+import { fmtDate, todayStr, dateInput } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function ParentHomeworkPage() {
-  const { user } = useSelector(s => s.auth);
+  const kids = useChildren();
+  const childId = kids.child?._id;
   const [homeworks, setHomeworks] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    homeworkAPI.getAll({ limit: 50 })
+    if (!childId) return;
+    setLoading(true);
+    homeworkAPI.getAll({ limit: 50, studentId: childId })
       .then(r => setHomeworks(r.data.data.homeworks || []))
       .catch(() => toast.error('Failed to load homework'))
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [childId]);
 
+  if (kids.loading) return <PageLoader />;
+  if (!kids.child) return <NoChild />;
   if (loading) return <PageLoader />;
-  const today = new Date();
 
   return (
     <div>
       <div className="page-header"><div className="page-header-left"><h1>Homework</h1></div></div>
+      <ChildPicker {...kids} />
       {homeworks.length === 0
         ? <EmptyState icon="📚" title="No homework" description="Homework assigned to your child's class will appear here" />
         : <Card title={`Active Homework (${homeworks.length})`}>
@@ -29,13 +35,13 @@ export default function ParentHomeworkPage() {
             <thead><tr><th>Subject</th><th>Title</th><th>Description</th><th>Due Date</th><th>Status</th></tr></thead>
             <tbody>
               {homeworks.map(hw => {
-                const overdue = new Date(hw.dueDate) < today && hw.status === 'active';
+                const overdue = dateInput(hw.dueDate) < todayStr() && hw.status === 'active';
                 return (
                   <tr key={hw._id}>
                     <td style={{ fontWeight: 500 }}>{hw.subject}</td>
                     <td>{hw.title}</td>
-                    <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--gray-500)' }}>{hw.description || '—'}</td>
-                    <td style={{ color: overdue ? 'var(--danger)' : undefined }}>{new Date(hw.dueDate).toLocaleDateString('en-IN')}{overdue ? ' ⚠️' : ''}</td>
+                    <td style={{ minWidth: 180, whiteSpace: 'pre-wrap', color: 'var(--gray-500)' }}>{hw.description || '—'}{hw.attachments?.map(a => <div key={a.url}><a href={a.url} target="_blank" rel="noreferrer">📎 {a.name}</a></div>)}</td>
+                    <td style={{ color: overdue ? 'var(--danger)' : undefined }}>{fmtDate(hw.dueDate)}{overdue ? ' ⚠️' : ''}</td>
                     <td><span className={`badge badge-${hw.status === 'active' ? 'success' : 'gray'}`}>{hw.status}</span></td>
                   </tr>
                 );

@@ -8,6 +8,7 @@ router.use(protect, schoolBoundary);
 
 router.get('/', ctrl.getAll);
 router.post('/', restrictTo('super_admin', 'school_admin'), ctrl.create);
+router.post('/rollover', restrictTo('super_admin', 'school_admin'), ctrl.rollover);
 router.get('/:id', ctrl.getById);
 router.put('/:id', restrictTo('super_admin', 'school_admin'), ctrl.update);
 router.delete('/:id', restrictTo('super_admin', 'school_admin'), ctrl.delete);

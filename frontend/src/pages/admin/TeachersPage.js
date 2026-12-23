@@ -12,10 +12,12 @@ export default function TeachersPage() {
   const { list: teachers, pagination, loading } = useSelector(s => s.teachers);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('active');
   const [credsModal, setCredsModal] = useState(null);
   const [resetting, setResetting] = useState(null);
 
   const handleResetCreds = async (teacher) => {
+    if (!window.confirm(`Create a new password for ${teacher.firstName}? The current one will stop working.`)) return;
     setResetting(teacher._id);
     try {
       const { data } = await teacherAPI.resetCredentials(teacher._id);
@@ -27,10 +29,11 @@ export default function TeachersPage() {
   };
 
   useEffect(() => {
-    const params = { page, limit:20 };
+    const params = { page, limit:20, status };
     if (search) params.search = search;
-    dispatch(fetchTeachers(params));
-  }, [dispatch, page, search]);
+    const t = setTimeout(() => dispatch(fetchTeachers(params)), 250);
+    return () => clearTimeout(t);
+  }, [dispatch, page, search, status]);
 
   const DESIG_COLORS = {
     principal:'#f5a623', vice_principal:'#0284c7', head_teacher:'#7c3aed',
@@ -49,7 +52,10 @@ export default function TeachersPage() {
 
       <div className="card mb-5">
         <div className="filter-bar">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search by name, employee ID..." />
+          <SearchInput value={search} onChange={v => { setSearch(v); setPage(1); }} placeholder="Search by name, employee ID..." />
+          <select className="form-select" style={{ width:150 }} aria-label="Status" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
+            {[['active','Active'],['on_leave','On leave'],['inactive','Inactive'],['resigned','Resigned'],['terminated','Terminated'],['all','Everyone']].map(([v,l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
         </div>
       </div>
 
@@ -89,6 +95,7 @@ export default function TeachersPage() {
                     <td><span className={`badge badge-${t.status==='active'?'success':'gray'}`}>{t.status}</span></td>
                     <td>
                       <div style={{ display: 'flex', gap: 6 }}>
+                        <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/teachers/${t._id}/edit`)}>Edit</button>
                         <button className="btn btn-ghost btn-sm" title="Reset login password"
                           disabled={resetting === t._id}
                           onClick={() => handleResetCreds(t)}>

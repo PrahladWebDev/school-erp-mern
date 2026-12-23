@@ -53,6 +53,8 @@ const userSchema = new mongoose.Schema({
 
   // Account Status
   isActive: { type: Boolean, default: true },
+  mustChangePassword: { type: Boolean, default: false }, // set for generated passwords
+  passwordChangedAt: { type: Date },
   isEmailVerified: { type: Boolean, default: false },
   isMobileVerified: { type: Boolean, default: false },
 
@@ -89,15 +91,17 @@ const userSchema = new mongoose.Schema({
 });
 
 // Indexes
-userSchema.index({ email: 1 });
 userSchema.index({ schoolId: 1, role: 1 });
 userSchema.index({ mobile: 1 });
+userSchema.index({ profileId: 1 });
 
 // ─── Hash password before save ────────────────────────────────────────────────
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
   const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS) || 12;
   this.password = await bcrypt.hash(this.password, saltRounds);
+  // Tokens issued before this moment stop working (1s back: JWT times are in whole seconds)
+  if (!this.isNew) this.passwordChangedAt = new Date(Date.now() - 1000);
   next();
 });
 
@@ -137,5 +141,9 @@ userSchema.methods.generatePasswordResetToken = function () {
   this.passwordResetExpires = Date.now() + 30 * 60 * 1000; // 30 min
   return resetToken;
 };
+
+// True when the password changed after this token was issued
+userSchema.statics.tokenIsStale = (user, iat) =>
+  !!user.passwordChangedAt && iat * 1000 < new Date(user.passwordChangedAt).getTime();
 
 module.exports = mongoose.model('User', userSchema);

@@ -11,6 +11,13 @@ const { logger } = require('./logger');
 const getTenantModels = require('../models/tenant/index');
 const loadTenantModels = (conn) => getTenantModels(conn);
 
+// The session running today, starting in April (e.g. 2026-2027)
+const currentSession = () => {
+  const now = new Date();
+  const y = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return `${y}-${y + 1}`;
+};
+
 // ─── 1. Super Admin ───────────────────────────────────────────────────────────
 const seedSuperAdmin = async () => {
   const existing = await User.findOne({ role: 'super_admin' });
@@ -57,7 +64,7 @@ const seedSampleSchool = async () => {
      dbUri: buildTenantDbUri(dbName),
       dbName,
       adminEmail: 'admin@gramvidyalaya.in',
-      currentAcademicYear: '2024-2025',
+      currentAcademicYear: currentSession(),
       status: 'active',
       isVerified: true
     });
@@ -89,7 +96,7 @@ const seedTenantData = async (school) => {
   );
   const { Teacher, Student, Class } = loadTenantModels(conn);
 
-  const AY = '2024-2025';
+  const AY = school.currentAcademicYear;
 
   // ── Classes ──────────────────────────────────────────────────────────────────
   let existingClasses = await Class.find({ academicYear: AY });
@@ -277,13 +284,14 @@ const seedTenantData = async (school) => {
 
     // Parent logins
     const parentCreds = [];
+    const parentIds = {};
     for (const g of s.guardians) {
       if (!g.mobile) continue;
       const parentEmail = `parent.${g.mobile}@demo2024.school`;
       const existing = await User.findOne({ email: parentEmail });
       if (!existing) {
         const parentPassword = 'Parent@1234';
-        await User.create({
+        const parentUser = await User.create({
           name: g.name,
           email: parentEmail,
           mobile: g.mobile,
@@ -296,8 +304,14 @@ const seedTenantData = async (school) => {
           isActive: true
         });
         parentCreds.push({ name: g.name, relation: g.relation, email: parentEmail, password: parentPassword });
-      }
+        parentIds[g.mobile] = parentUser._id;
+      } else parentIds[g.mobile] = existing._id;
     }
+
+    // Link each guardian to their login; the parent portal depends on this
+    student.guardians.forEach(g => { g.userId = parentIds[g.mobile]; });
+    student.userId = studentUser._id;
+    await student.save();
 
     studentCreds.push({
       name: `${s.firstName} ${s.lastName}`,

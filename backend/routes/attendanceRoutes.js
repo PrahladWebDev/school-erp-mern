@@ -4,14 +4,19 @@ const router = express.Router();
 const ctrl = require('../controllers/attendanceController');
 const { protect, restrictTo, schoolBoundary } = require('../middleware/authMiddleware');
 const { validate, SCHEMAS } = require('../middleware/validateMiddleware');
+const { ADMIN_ROLES, STAFF_ROLES } = require('../utils/access');
+
+const admin = restrictTo(...ADMIN_ROLES);
+const staff = restrictTo(...STAFF_ROLES);
 
 router.use(protect, schoolBoundary);
 
-router.get('/today-summary', ctrl.getTodaySummary);
-router.get('/monthly-report', ctrl.getMonthlyReport);
-router.get('/student/:studentId', ctrl.getStudentAttendance);
-router.get('/', ctrl.getAttendance);
-router.post('/', restrictTo('super_admin', 'school_admin', 'teacher'), validate(SCHEMAS.markAttendance), ctrl.markAttendance);
-router.post('/teacher', restrictTo('super_admin', 'school_admin'), ctrl.markTeacherAttendance);
+router.get('/student/:studentId', ctrl.getStudentAttendance); // students/parents: own only
+router.get('/today-summary', staff, ctrl.getTodaySummary);
+router.get('/monthly-report', staff, ctrl.getMonthlyReport);
+router.get('/teacher', admin, ctrl.getTeacherAttendance);
+router.post('/teacher', admin, ctrl.markTeacherAttendance);
+router.get('/', staff, ctrl.getAttendance);
+router.post('/', staff, validate(SCHEMAS.markAttendance), ctrl.markAttendance);
 
 module.exports = router;

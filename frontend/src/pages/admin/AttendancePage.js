@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { attendanceAPI, classAPI, studentAPI } from '../../api';
 import { PageLoader, Card } from '../../components/common';
+import { todayStr } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 const STATUS_OPTS = [
@@ -24,11 +25,12 @@ export default function AttendancePage() {
   const [records, setRecords] = useState({});
   const [markedInfo, setMarkedInfo] = useState(null); // { markedByName, markedByRole, markedAt }
   const [form, setForm] = useState({
-    classId: '', section: '', date: new Date().toISOString().split('T')[0]
+    classId: '', section: '', date: todayStr()
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [alreadyMarked, setAlreadyMarked] = useState(false);
+  const [holiday, setHoliday] = useState(null);
 
   useEffect(() => {
     classAPI.getAll({ academicYear: school?.currentAcademicYear })
@@ -44,7 +46,7 @@ export default function AttendancePage() {
         attendanceAPI.get({ classId: form.classId, section: form.section, date: form.date }),
         studentAPI.getAll({
           classId: form.classId, section: form.section,
-          status: 'active', limit: 200,
+          status: 'active', limit: 500, sortBy: 'rollNumber',
           academicYear: school?.currentAcademicYear
         })
       ]);
@@ -52,25 +54,20 @@ export default function AttendancePage() {
       const stuList = stuRes.data.data.students || [];
       setStudents(stuList);
 
-      const existing = attRes.data.data.attendance?.[0];
+      const { attendance = [], holiday: holidayName, onLeave = [] } = attRes.data.data;
+      setHoliday(holidayName);
+
+      // One register per section: "All Sections" reads every one of them
       const init = {};
-      if (existing?.records?.length > 0) {
-        setAlreadyMarked(true);
-        setMarkedInfo({
-          markedByName: existing.markedByName || null,
-          markedByRole: existing.markedByRole || null,
-          markedAt: existing.markedAt || null,
-        });
-        existing.records.forEach(r => {
-          const sid = r.studentId?._id?.toString() || r.studentId?.toString();
-          if (sid) init[sid] = r.status;
-        });
-        stuList.forEach(s => { if (!init[s._id]) init[s._id] = 'absent'; });
-      } else {
-        setAlreadyMarked(false);
-        setMarkedInfo(null);
-        stuList.forEach(s => { init[s._id] = 'present'; });
-      }
+      attendance.forEach(reg => reg.records.forEach(r => {
+        const sid = r.studentId?._id || r.studentId;
+        if (sid) init[sid] = r.status;
+      }));
+      const last = [...attendance].sort((x, y) => new Date(y.markedAt) - new Date(x.markedAt))[0];
+      setAlreadyMarked(attendance.length > 0);
+      setMarkedInfo(last ? { markedByName: last.markedByName, markedByRole: last.markedByRole, markedAt: last.markedAt } : null);
+      // Not marked yet → present, unless a leave is approved for this day
+      stuList.forEach(s => { if (!init[s._id]) init[s._id] = onLeave.includes(s._id) ? 'leave' : 'present'; });
       setRecords(init);
     } catch {
       toast.error('Failed to load attendance data');
@@ -149,13 +146,13 @@ export default function AttendancePage() {
           <div className="form-group">
             <label className="form-label">Date *</label>
             <input className="form-input" type="date" value={form.date}
-              max={new Date().toISOString().split('T')[0]}
+              max={todayStr()}
               onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
           </div>
         </div>
       </Card>
 
-      {loading ? <PageLoader /> : students.length === 0 ? (
+      {holiday ? <div className="note note-info">This day is a holiday: {holiday}. Attendance is not needed.</div> : loading ? <PageLoader /> : students.length === 0 ? (
         <Card>
           <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray-400)' }}>
             <div style={{ fontSize: '3rem', marginBottom: 12 }}>👨‍🎓</div>

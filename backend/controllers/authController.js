@@ -6,16 +6,17 @@ const User = require('../models/global/User');
 const School = require('../models/global/School');
 const AppError = require('../utils/AppError');
 const { logger } = require('../utils/logger');
+const { sendEmail, isEmailConfigured } = require('../services/emailService');
 const { getTenantConnection } = require('../config/database');
 const getTenantModels = require('../models/tenant/index');
 
 // ─── Helper: Send Token Response ──────────────────────────────────────────────
-const sendTokenResponse = (user, statusCode, res, message = 'Success') => {
+const sendTokenResponse = async (user, statusCode, res, message = 'Success') => {
   const accessToken = user.generateAccessToken();
   const refreshToken = user.generateRefreshToken();
 
   // Save refresh token
-  User.findByIdAndUpdate(user._id, { refreshToken }).catch(() => {});
+  await User.updateOne({ _id: user._id }, { refreshToken });
 
   res.status(statusCode).json({
     success: true,
@@ -29,6 +30,8 @@ const sendTokenResponse = (user, statusCode, res, message = 'Success') => {
         role: user.role,
         schoolId: user.schoolId,
         schoolCode: user.schoolCode,
+        profileId: user.profileId,
+        mustChangePassword: !!user.mustChangePassword,
         avatar: user.avatar,
         preferences: user.preferences
       },
@@ -67,13 +70,21 @@ const login = async (req, res, next) => {
       return next(new AppError('Your account has been deactivated. Contact your administrator.', 401));
     }
 
+    // A suspended or inactive school blocks its users at login
+    if (user.schoolId) {
+      const school = await School.findById(user.schoolId).select('status').lean();
+      if (!school || school.status !== 'active') {
+        return next(new AppError('Your school account is not active. Please contact support.', 403));
+      }
+    }
+
     // Update last login info
     await User.findByIdAndUpdate(user._id, {
       $set: { lastLogin: new Date(), lastLoginIP: req.ip },
     });
 
     logger.info(`User logged in: ${user.email} (${user.role})`);
-    sendTokenResponse(user, 200, res, 'Logged in successfully');
+    await sendTokenResponse(user, 200, res, 'Logged in successfully');
   } catch (err) {
     next(err);
   }
@@ -93,11 +104,11 @@ const refreshToken = async (req, res, next) => {
     }
 
     const user = await User.findById(decoded.id).select('+refreshToken');
-    if (!user || user.refreshToken !== token) {
+    if (!user || !user.isActive || user.refreshToken !== token || User.tokenIsStale(user, decoded.iat)) {
       return next(new AppError('Invalid refresh token', 401));
     }
 
-    sendTokenResponse(user, 200, res, 'Token refreshed');
+    await sendTokenResponse(user, 200, res, 'Token refreshed');
   } catch (err) {
     next(err);
   }
@@ -123,16 +134,16 @@ const getMe = async (req, res, next) => {
     let school = null;
     if (user.schoolId) {
       school = await School.findById(user.schoolId)
-        .select('name schoolCode logo primaryColor currentAcademicYear status address')
+        .select('+dbUri name schoolCode slug logo primaryColor currentAcademicYear academicStartMonth status address phone email feeSettings')
         .lean();
     }
 
     // For students: inject classId from their tenant Student record so
     // pages like StudentTimetablePage don't need an extra API call.
     const userOut = { ...user };
-    if (user.role === 'student' && user.profileId && user.schoolId) {
+    if (user.role === 'student' && user.profileId && school) {
       try {
-        const tenantConn = await getTenantConnection(user.schoolId.toString());
+        const tenantConn = await getTenantConnection(user.schoolId.toString(), school.dbUri);
         const { Student } = getTenantModels(tenantConn);
         const studentDoc = await Student.findById(user.profileId).select('class section').lean();
         if (studentDoc?.class) userOut.classId = studentDoc.class;
@@ -141,6 +152,8 @@ const getMe = async (req, res, next) => {
         // non-fatal — frontend falls back to fetching the profile separately
       }
     }
+
+    if (school) delete school.dbUri; // never leaves the server
 
     res.json({
       success: true,
@@ -169,10 +182,16 @@ const changePassword = async (req, res, next) => {
       return next(new AppError('Current password is incorrect', 400));
     }
 
+    if (currentPassword === newPassword) {
+      return next(new AppError('Choose a password different from the current one', 400));
+    }
+
     user.password = newPassword;
+    user.mustChangePassword = false;
     await user.save();
 
-    res.json({ success: true, message: 'Password changed successfully' });
+    // Other devices are logged out; this one gets fresh tokens
+    await sendTokenResponse(user, 200, res, 'Password changed successfully');
   } catch (err) {
     next(err);
   }
@@ -184,27 +203,31 @@ const forgotPassword = async (req, res, next) => {
     const { email } = req.body;
     if (!email) return next(new AppError('Email is required', 400));
 
-    const user = await User.findOne({ email: email.toLowerCase() });
-    // Always return success to prevent email enumeration
-    if (!user) {
-      return res.json({
-        success: true,
-        message: 'If that email exists, a reset link has been sent.'
-      });
-    }
+    // The same answer whether or not the account exists
+    const answer = {
+      success: true,
+      message: 'If that email is registered, a reset link has been sent to it.'
+    };
+
+    const user = await User.findOne({ email: String(email).toLowerCase().trim() });
+    if (!user || !user.isActive) return res.json(answer);
 
     const resetToken = user.generatePasswordResetToken();
     await user.save({ validateBeforeSave: false });
 
-    // TODO: Send email with resetToken
-    // await sendEmail({ to: user.email, subject: 'Password Reset', resetToken });
+    const link = `${(process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/$/, '')}/reset-password/${resetToken}`;
+    if (isEmailConfigured()) {
+      // Not awaited: the response time must not reveal whether the account exists
+      sendEmail({
+        to: user.email,
+        subject: 'Reset your School ERP password',
+        text: `Hello ${user.name},\n\nOpen this link to set a new password (valid for 30 minutes):\n${link}\n\nIf you did not ask for this, ignore this email.`
+      }).catch(err => logger.error('Password reset email failed:', err));
+    } else {
+      logger.warn('Password reset requested, but SMTP is not configured in .env, so no email was sent.');
+    }
 
-    logger.info(`Password reset requested for: ${user.email}`);
-    res.json({
-      success: true,
-      message: 'Password reset link sent to your email.',
-      ...(process.env.NODE_ENV === 'development' && { resetToken }) // Only in dev
-    });
+    res.json({ ...answer, ...(process.env.NODE_ENV === 'development' && { resetToken }) });
   } catch (err) {
     next(err);
   }
@@ -213,6 +236,10 @@ const forgotPassword = async (req, res, next) => {
 // ─── @POST /api/auth/reset-password/:token ────────────────────────────────────
 const resetPassword = async (req, res, next) => {
   try {
+    if (!req.body.newPassword || req.body.newPassword.length < 8) {
+      return next(new AppError('New password must be at least 8 characters', 400));
+    }
+
     const hashedToken = crypto
       .createHash('sha256')
       .update(req.params.token)
@@ -228,11 +255,12 @@ const resetPassword = async (req, res, next) => {
     }
 
     user.password = req.body.newPassword;
+    user.mustChangePassword = false;
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
     await user.save();
 
-    sendTokenResponse(user, 200, res, 'Password reset successfully');
+    await sendTokenResponse(user, 200, res, 'Password reset successfully');
   } catch (err) {
     next(err);
   }

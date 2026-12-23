@@ -107,7 +107,10 @@ const notificationController = {
   create: async (req, res, next) => {
     try {
       const { Student } = req.tenantDb;
-      const { title, message, type, priority, recipientRoles = [], targetClass } = req.body;
+      const { title, message, type, priority, targetClass } = req.body;
+      // Teachers can message a class or students/parents, not the whole staff
+      const allowed = req.user.role === 'teacher' ? ['student', 'parent'] : ['school_admin', 'teacher', 'parent', 'student'];
+      const recipientRoles = (req.body.recipientRoles || []).filter(r => allowed.includes(r));
 
       if (!title || !message) return next(new AppError('Title and message are required', 400));
 

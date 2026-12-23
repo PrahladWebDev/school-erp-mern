@@ -2,6 +2,11 @@
 
 const AppError = require('../utils/AppError');
 const { notify, resolveClassRecipients } = require('../services/notificationService');
+const { refreshOverdue } = require('../services/feeService');
+const { ownStudentIds, assertStudentAccess, isAdmin, isStaff } = require('../utils/access');
+const { searchRegex, pick, paginate, pageInfo, round2, fullName } = require('../utils/helpers');
+const { dayKey, todayKey, addDays, fmtDay, monthRange, istMomentRange, dayString } = require('../utils/dates');
+
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HOMEWORK CONTROLLER
@@ -10,18 +15,21 @@ const { notify, resolveClassRecipients } = require('../services/notificationServ
 const homeworkController = {
   create: async (req, res, next) => {
     try {
-      const { Homework } = req.tenantDb;
+      const { Homework, Class } = req.tenantDb;
+      const body = pick(req.body, ['title', 'description', 'classId', 'section', 'subject', 'dueDate']);
+      if (!body.classId || !await Class.exists({ _id: body.classId })) return next(new AppError('Select a class', 400));
       const homework = await Homework.create({
-        ...req.body,
+        ...body,
+        academicYear: req.body.academicYear || req.school.currentAcademicYear,
         assignedBy: req.user.profileId || req.user._id,
         teacherName: req.user.name,
         attachments: req.files?.map(f => ({ name: f.originalname, url: f.path, publicId: f.filename, fileType: f.mimetype })) || []
       });
 
-      const recipientIds = await resolveClassRecipients(req.tenantDb, homework.classId, { students: true, guardians: true });
+      const recipientIds = await resolveClassRecipients(req.tenantDb, homework.classId, { students: true, guardians: true, section: homework.section });
       await notify(req.tenantDb, {
         title: `New Homework: ${homework.subject}`,
-        message: `${homework.title} — due ${new Date(homework.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`,
+        message: `${homework.title} — due ${fmtDay(homework.dueDate)}`,
         type: 'homework',
         recipientIds,
         relatedId: homework._id,
@@ -37,64 +45,54 @@ const homeworkController = {
   getAll: async (req, res, next) => {
     try {
       const { Homework, Student } = req.tenantDb;
-      const { classId, section, subject, academicYear, page = 1, limit = 20 } = req.query;
+      const { classId, section, subject, academicYear, studentId } = req.query;
+      const { page, limit, skip } = paginate(req.query);
       const filter = {};
-      const role = req.user.role;
 
-      // Use start-of-today (not the exact current timestamp) so homework
-      // due "today" doesn't disappear once the clock ticks past midnight UTC
-      // (which happens at 5:30 AM IST) — previously this made same-day
-      // homework vanish for most of the day.
-      const startOfToday = new Date();
-      startOfToday.setHours(0, 0, 0, 0);
-
-      if (role === 'student') {
-        // Students only see active homework for their own class
-        const student = await Student.findById(req.user.profileId).lean();
-        if (student?.class) filter.classId = student.class;
+      const ids = await ownStudentIds(req);
+      if (ids) {
+        // Students and parents: active homework for their own class and section
+        if (studentId) await assertStudentAccess(req, studentId);
+        const kids = await Student.find({ _id: { $in: studentId ? [studentId] : ids }, status: 'active' }).select('class section').lean();
+        if (!kids.length) return res.json({ success: true, data: { homeworks: [], pagination: pageInfo(0, page, limit) } });
+        filter.$or = kids.map(k => ({ classId: k.class, section: { $in: [k.section || '', '', null] } }));
         filter.status = 'active';
-        filter.dueDate = { $gte: startOfToday };
-      } else if (role === 'parent') {
-        // Parents see active homework; frontend may pass classId
-        filter.status = 'active';
-        filter.dueDate = { $gte: startOfToday };
-        if (classId) filter.classId = classId;
+        filter.dueDate = { $gte: todayKey() };
       } else {
-        // Teachers & Admins see all homework with optional filters
         if (classId) filter.classId = classId;
         if (section) filter.section = section.toUpperCase();
         if (subject) filter.subject = subject;
         if (academicYear) filter.academicYear = academicYear;
+        // Teachers see what they assigned; the admin sees everything
+        if (!isAdmin(req.user)) filter.assignedBy = req.user.profileId;
       }
 
-      const skip = (parseInt(page) - 1) * parseInt(limit);
-      const [homeworks, total] = await Promise.all([
-        Homework.find(filter)
-          .populate('classId', 'name')
-          .sort({ createdAt: -1 })
-          .skip(skip)
-          .limit(parseInt(limit))
-          .lean(),
+      const [rows, total] = await Promise.all([
+        Homework.find(filter).populate('classId', 'name').sort(ids ? { dueDate: 1 } : { createdAt: -1 }).skip(skip).limit(limit).lean(),
         Homework.countDocuments(filter)
       ]);
-
-      res.json({ success: true, data: { homeworks, pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / parseInt(limit)) } } });
+      // Past its due date → shown as expired
+      const homeworks = rows.map(h => (h.status === 'active' && h.dueDate < todayKey() ? { ...h, status: 'expired' } : h));
+      res.json({ success: true, data: { homeworks, pagination: pageInfo(total, page, limit) } });
     } catch (err) { next(err); }
   },
 
   getById: async (req, res, next) => {
     try {
-      const { Homework } = req.tenantDb;
-      const hw = await Homework.findById(req.params.id).populate('classId', 'name').populate('assignedBy', 'firstName lastName');
-      if (!hw) return next(new AppError('Homework not found', 404));
+      const { Homework, Student } = req.tenantDb;
+      const hw = await Homework.findById(req.params.id).populate('classId', 'name');
+      const ids = await ownStudentIds(req);
+      if (!hw || (ids && !await Student.exists({ _id: { $in: ids }, class: hw.classId?._id }))) return next(new AppError('Homework not found', 404));
       res.json({ success: true, data: { homework: hw } });
     } catch (err) { next(err); }
   },
 
+  // Teachers can change only the homework they assigned
   update: async (req, res, next) => {
     try {
-      const { Homework } = req.tenantDb;
-      const hw = await Homework.findByIdAndUpdate(req.params.id, req.body, { new: true });
+      const filter = { _id: req.params.id, ...(!isAdmin(req.user) && { assignedBy: req.user.profileId }) };
+      const hw = await req.tenantDb.Homework.findOneAndUpdate(filter,
+        pick(req.body, ['title', 'description', 'subject', 'section', 'dueDate', 'isEvaluated']), { new: true, runValidators: true });
       if (!hw) return next(new AppError('Homework not found', 404));
       res.json({ success: true, message: 'Homework updated', data: { homework: hw } });
     } catch (err) { next(err); }
@@ -102,8 +100,8 @@ const homeworkController = {
 
   delete: async (req, res, next) => {
     try {
-      const { Homework } = req.tenantDb;
-      const hw = await Homework.findByIdAndUpdate(req.params.id, { status: 'cancelled' }, { new: true });
+      const filter = { _id: req.params.id, ...(!isAdmin(req.user) && { assignedBy: req.user.profileId }) };
+      const hw = await req.tenantDb.Homework.findOneAndUpdate(filter, { status: 'cancelled' }, { new: true });
       if (!hw) return next(new AppError('Homework not found', 404));
       res.json({ success: true, message: 'Homework cancelled' });
     } catch (err) { next(err); }
@@ -114,12 +112,16 @@ const homeworkController = {
 // NOTICE BOARD CONTROLLER
 // ══════════════════════════════════════════════════════════════════════════════
 
+const NOTICE_FIELDS = ['title', 'content', 'category', 'targetAudience', 'targetClasses', 'isAllClasses', 'publishDate', 'expiryDate', 'isPinned', 'attachments'];
+
 const noticeBoardController = {
   create: async (req, res, next) => {
     try {
       const { NoticeBoard } = req.tenantDb;
+      const body = pick(req.body, NOTICE_FIELDS);
+      if (body.expiryDate === '') delete body.expiryDate;
       const notice = await NoticeBoard.create({
-        ...req.body,
+        ...body,
         createdBy: req.user._id,
         createdByName: req.user.name
       });
@@ -170,45 +172,49 @@ const noticeBoardController = {
 
   getAll: async (req, res, next) => {
     try {
-      const { NoticeBoard } = req.tenantDb;
-      const { category, audience, page = 1, limit = 20, search } = req.query;
+      const { NoticeBoard, Student } = req.tenantDb;
+      const { category, audience, search } = req.query;
+      const { page, limit, skip } = paginate(req.query);
+      const today = todayKey();
 
-      const filter = {
-        isActive: true,
-        $or: [{ expiryDate: null }, { expiryDate: { $gte: new Date() } }]
-      };
+      const and = [{ $or: [{ expiryDate: null }, { expiryDate: { $gte: today } }] }];
+      const filter = { isActive: true, $and: and };
       if (category) filter.category = category;
       if (audience) filter.targetAudience = audience;
-      if (search) filter.$and = [{ title: { $regex: search, $options: 'i' } }];
+      if (search?.trim()) and.push({ title: searchRegex(search) });
 
-      // Role-based filter
-      const roleAudienceMap = { teacher: 'teachers', parent: 'parents', student: 'students' };
-      if (roleAudienceMap[req.user.role]) {
-        filter.targetAudience = { $in: [roleAudienceMap[req.user.role], 'all'] };
+      if (!isAdmin(req.user)) {
+        const mine = { teacher: ['teachers', 'staff'], parent: ['parents'], student: ['students'] }[req.user.role] || [];
+        filter.targetAudience = { $in: [...mine, 'all'] };
+        filter.publishDate = { $lt: addDays(today, 1) }; // scheduled notices stay hidden until their day
+        const ids = await ownStudentIds(req);
+        if (ids) {
+          const classes = await Student.distinct('class', { _id: { $in: ids } });
+          and.push({ $or: [{ isAllClasses: { $ne: false } }, { targetClasses: { $in: classes } }] });
+        }
       }
 
-      const skip = (parseInt(page) - 1) * parseInt(limit);
       const [notices, total] = await Promise.all([
-        NoticeBoard.find(filter).sort({ isPinned: -1, publishDate: -1 }).skip(skip).limit(parseInt(limit)).lean(),
+        NoticeBoard.find(filter).sort({ isPinned: -1, publishDate: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),
         NoticeBoard.countDocuments(filter)
       ]);
-      res.json({ success: true, data: { notices, pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / parseInt(limit)) } } });
+      res.json({ success: true, data: { notices, pagination: pageInfo(total, page, limit) } });
     } catch (err) { next(err); }
   },
 
   getById: async (req, res, next) => {
     try {
-      const { NoticeBoard } = req.tenantDb;
-      const notice = await NoticeBoard.findById(req.params.id).lean();
+      const notice = await req.tenantDb.NoticeBoard.findOne({ _id: req.params.id, isActive: true }).lean();
       if (!notice) return next(new AppError('Notice not found', 404));
       res.json({ success: true, data: { notice } });
     } catch (err) { next(err); }
   },
 
+  // Teachers can edit only their own notices
   update: async (req, res, next) => {
     try {
-      const { NoticeBoard } = req.tenantDb;
-      const notice = await NoticeBoard.findByIdAndUpdate(req.params.id, req.body, { new: true });
+      const filter = { _id: req.params.id, ...(!isAdmin(req.user) && { createdBy: req.user._id }) };
+      const notice = await req.tenantDb.NoticeBoard.findOneAndUpdate(filter, pick(req.body, NOTICE_FIELDS), { new: true, runValidators: true });
       if (!notice) return next(new AppError('Notice not found', 404));
       res.json({ success: true, message: 'Notice updated', data: { notice } });
     } catch (err) { next(err); }
@@ -216,8 +222,8 @@ const noticeBoardController = {
 
   delete: async (req, res, next) => {
     try {
-      const { NoticeBoard } = req.tenantDb;
-      await NoticeBoard.findByIdAndUpdate(req.params.id, { isActive: false });
+      const notice = await req.tenantDb.NoticeBoard.findByIdAndUpdate(req.params.id, { isActive: false });
+      if (!notice) return next(new AppError('Notice not found', 404));
       res.json({ success: true, message: 'Notice removed' });
     } catch (err) { next(err); }
   }
@@ -228,20 +234,37 @@ const noticeBoardController = {
 // ══════════════════════════════════════════════════════════════════════════════
 
 const leaveController = {
+  // The applicant always comes from the login, never from the request body
   apply: async (req, res, next) => {
     try {
-      const { Leave } = req.tenantDb;
+      const { Leave, Student, Teacher } = req.tenantDb;
+      const { role } = req.user;
+      const body = pick(req.body, ['leaveType', 'reason']);
+      const fromDate = dayKey(req.body.fromDate || NaN);
+      const toDate = dayKey(req.body.toDate || NaN);
+      if (!fromDate || !toDate) return next(new AppError('From and to dates are required', 400));
+      if (toDate < fromDate) return next(new AppError('To date is before the from date', 400));
+      if ((toDate - fromDate) / 86400000 > 180) return next(new AppError('Leave cannot be longer than 180 days', 400));
+
+      const applicantType = role === 'teacher' ? 'teacher' : ['student', 'parent'].includes(role) ? 'student' : req.body.applicantType;
+      const applicantId = ['student', 'teacher'].includes(role) ? req.user.profileId : (req.body.studentId || req.body.applicantId);
+      if (applicantType === 'student') await assertStudentAccess(req, applicantId);
+      const person = await (applicantType === 'teacher' ? Teacher : Student).findById(applicantId).lean();
+      if (!person) return next(new AppError('Select who the leave is for', 400));
+
+      const clash = await Leave.exists({ applicantId, status: { $in: ['pending', 'approved'] }, fromDate: { $lte: toDate }, toDate: { $gte: fromDate } });
+      if (clash) return next(new AppError('There is already a leave request for these dates', 409));
+
       const leave = await Leave.create({
-        ...req.body,
-        applicantId: req.body.applicantId || req.user.profileId,
-        applicantName: req.body.applicantName || req.user.name
+        ...body, fromDate, toDate, applicantType, applicantId, applicantName: fullName(person),
+        classId: person.class, parentApproval: role === 'parent'
       });
 
       await notify(req.tenantDb, {
         title: 'New Leave Request',
         message: `${leave.applicantName} applied for ${leave.leaveType} leave (${leave.totalDays} day${leave.totalDays > 1 ? 's' : ''})`,
         type: 'leave',
-        recipientRoles: ['school_admin'],
+        recipientRoles: leave.applicantType === 'student' ? ['school_admin', 'teacher'] : ['school_admin'],
         relatedId: leave._id,
         createdBy: req.user._id,
         createdByName: req.user.name,
@@ -255,23 +278,42 @@ const leaveController = {
   getAll: async (req, res, next) => {
     try {
       const { Leave } = req.tenantDb;
-      const { applicantType, status, page = 1, limit = 20, applicantId } = req.query;
+      const { applicantType, status, applicantId, mine } = req.query;
+      const { page, limit, skip } = paginate(req.query);
       const filter = {};
       if (applicantType) filter.applicantType = applicantType;
       if (status) filter.status = status;
       if (applicantId) filter.applicantId = applicantId;
 
-      // Students/parents see only their own
-      if (['student', 'parent'].includes(req.user.role)) {
-        filter.applicantId = req.user.profileId;
+      const ids = await ownStudentIds(req);
+      if (ids) {
+        if (applicantId) await assertStudentAccess(req, applicantId);
+        else filter.applicantId = { $in: ids };
+      } else if (req.user.role === 'teacher') {
+        // Teachers: their own requests, or the students' requests
+        if (mine === 'true') filter.applicantId = req.user.profileId;
+        else filter.applicantType = 'student';
       }
 
-      const skip = (parseInt(page) - 1) * parseInt(limit);
       const [leaves, total] = await Promise.all([
-        Leave.find(filter).sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit)).lean(),
+        Leave.find(filter).populate('classId', 'name').sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
         Leave.countDocuments(filter)
       ]);
-      res.json({ success: true, data: { leaves, pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / parseInt(limit)) } } });
+      res.json({ success: true, data: { leaves, pagination: pageInfo(total, page, limit) } });
+    } catch (err) { next(err); }
+  },
+
+  cancel: async (req, res, next) => {
+    try {
+      const { Leave } = req.tenantDb;
+      const leave = await Leave.findById(req.params.id);
+      if (!leave) return next(new AppError('Leave application not found', 404));
+      if (req.user.role === 'teacher' && String(leave.applicantId) !== String(req.user.profileId)) return next(new AppError('You can cancel only your own leave', 403));
+      if (!isStaff(req.user)) await assertStudentAccess(req, leave.applicantId);
+      if (leave.status !== 'pending') return next(new AppError('Only a pending leave can be cancelled', 400));
+      leave.status = 'cancelled';
+      await leave.save();
+      res.json({ success: true, message: 'Leave cancelled', data: { leave } });
     } catch (err) { next(err); }
   },
 
@@ -281,15 +323,18 @@ const leaveController = {
       const { status, rejectionReason } = req.body;
       if (!['approved', 'rejected'].includes(status)) return next(new AppError('Invalid status', 400));
 
-      const leave = await Leave.findByIdAndUpdate(req.params.id, {
+      const filter = { _id: req.params.id, status: 'pending' };
+      // Staff leave is decided by the admin only
+      if (!isAdmin(req.user)) filter.applicantType = 'student';
+      const leave = await Leave.findOneAndUpdate(filter, {
         status, rejectionReason,
         approvedBy: req.user._id,
-        approvedByName: req.user.name || req.user.firstName || req.user.role,
+        approvedByName: req.user.name || req.user.role,
         approvedByRole: req.user.role,
         approvedAt: new Date()
       }, { new: true });
 
-      if (!leave) return next(new AppError('Leave application not found', 404));
+      if (!leave) return next(new AppError('Leave application not found or already decided', 404));
 
       // Notify the applicant (and, for students, their guardians too)
       let recipientIds = [];
@@ -307,7 +352,7 @@ const leaveController = {
       await notify(req.tenantDb, {
         title: `Leave ${status === 'approved' ? 'Approved' : 'Rejected'}`,
         message: status === 'approved'
-          ? `Your ${leave.leaveType} leave request (${new Date(leave.fromDate).toLocaleDateString('en-IN')} – ${new Date(leave.toDate).toLocaleDateString('en-IN')}) was approved.`
+          ? `Your ${leave.leaveType} leave request (${fmtDay(leave.fromDate)} – ${fmtDay(leave.toDate)}) was approved.`
           : `Your ${leave.leaveType} leave request was rejected.${rejectionReason ? ` Reason: ${rejectionReason}` : ''}`,
         type: 'leave',
         priority: status === 'rejected' ? 'high' : 'normal',
@@ -327,12 +372,46 @@ const leaveController = {
 // CLASS CONTROLLER
 // ══════════════════════════════════════════════════════════════════════════════
 
+const cleanClass = (body, academicYear) => {
+  const c = pick(body, ['name', 'numericName', 'sections', 'academicYear', 'classTeacher', 'subjects', 'capacity', 'order', 'isActive']);
+  if (c.name) {
+    c.name = c.name.trim();
+    // "Class 5" → 5, used for sorting and for suggesting the next class
+    const n = c.name.match(/\d+/);
+    if (c.numericName === undefined && n) c.numericName = Number(n[0]);
+  }
+  if (c.sections) c.sections = [...new Set(c.sections.map(s => String(s).trim().toUpperCase()).filter(Boolean))];
+  if (c.classTeacher === '') c.classTeacher = null;
+  if (c.subjects) c.subjects = c.subjects.filter(s => s.name?.trim()).map(s => ({ ...s, name: s.name.trim(), teacherId: s.teacherId || undefined }));
+  if (academicYear && !c.academicYear) c.academicYear = academicYear;
+  return c;
+};
+
 const classController = {
   create: async (req, res, next) => {
     try {
       const { Class } = req.tenantDb;
-      const cls = await Class.create(req.body);
+      const cls = await Class.create(cleanClass(req.body, req.school.currentAcademicYear));
       res.status(201).json({ success: true, message: 'Class created', data: { class: cls } });
+    } catch (err) {
+      if (err.code === 11000) return next(new AppError(`${req.body.name} already exists for this academic year`, 409));
+      next(err);
+    }
+  },
+
+  // Copy every class to a new session, keeping sections, subjects and teachers
+  rollover: async (req, res, next) => {
+    try {
+      const { Class } = req.tenantDb;
+      const { fromYear, toYear } = req.body;
+      if (!/^\d{4}-\d{4}$/.test(toYear || '') || fromYear === toYear) return next(new AppError('New academic year must look like 2027-2028', 400));
+      const source = await Class.find({ academicYear: fromYear, isActive: true }).lean();
+      if (!source.length) return next(new AppError(`No classes found in ${fromYear}`, 404));
+      const have = new Set(await Class.distinct('name', { academicYear: toYear }));
+      const copies = source.filter(c => !have.has(c.name))
+        .map(c => ({ ...pick(c, ['name', 'numericName', 'sections', 'classTeacher', 'subjects', 'capacity', 'order']), academicYear: toYear }));
+      if (copies.length) await Class.insertMany(copies);
+      res.status(201).json({ success: true, message: `${copies.length} classes copied to ${toYear}`, data: { created: copies.length } });
     } catch (err) { next(err); }
   },
 
@@ -341,8 +420,9 @@ const classController = {
       const { Class, Student } = req.tenantDb;
       const { academicYear, isActive } = req.query;
       const filter = {};
-      if (academicYear) filter.academicYear = academicYear;
-      if (isActive !== undefined) filter.isActive = isActive === 'true';
+      // No year given → the current session, so lists never mix two years' classes. 'all' → every year.
+      if (academicYear !== 'all') filter.academicYear = academicYear || req.school.currentAcademicYear;
+      filter.isActive = isActive === undefined ? true : isActive === 'true';
 
       const classes = await Class.find(filter)
         .populate('classTeacher', 'firstName lastName')
@@ -375,7 +455,7 @@ const classController = {
   update: async (req, res, next) => {
     try {
       const { Class } = req.tenantDb;
-      const cls = await Class.findByIdAndUpdate(req.params.id, req.body, { new: true });
+      const cls = await Class.findByIdAndUpdate(req.params.id, cleanClass(req.body), { new: true, runValidators: true });
       if (!cls) return next(new AppError('Class not found', 404));
       res.json({ success: true, message: 'Class updated', data: { class: cls } });
     } catch (err) { next(err); }
@@ -383,8 +463,11 @@ const classController = {
 
   delete: async (req, res, next) => {
     try {
-      const { Class } = req.tenantDb;
-      await Class.findByIdAndUpdate(req.params.id, { isActive: false });
+      const { Class, Student } = req.tenantDb;
+      const n = await Student.countDocuments({ class: req.params.id, status: 'active' });
+      if (n) return next(new AppError(`${n} active students are in this class. Move them first.`, 400));
+      const cls = await Class.findByIdAndUpdate(req.params.id, { isActive: false });
+      if (!cls) return next(new AppError('Class not found', 404));
       res.json({ success: true, message: 'Class deactivated' });
     } catch (err) { next(err); }
   }
@@ -404,24 +487,27 @@ const timetableController = {
       let classId = null;
       let section = null;
 
-      if (req.user.role === 'student' && req.user.profileId) {
-        const student = await Student.findById(req.user.profileId).select('class section').lean();
+      if (['student', 'parent'].includes(req.user.role)) {
+        const ids = await ownStudentIds(req);
+        const studentId = req.query.studentId || ids[0];
+        await assertStudentAccess(req, studentId);
+        const student = await Student.findById(studentId).select('class section').lean();
         classId = student?.class;
         section = student?.section;
       } else {
-        return next(new AppError('Route only available for students', 403));
+        return next(new AppError('Route only available for students and parents', 403));
       }
 
       if (!classId) {
         return res.json({ success: true, data: { timetable: null } });
       }
 
-      const filter = { classId };
+      const filter = { classId, academicYear: req.school.currentAcademicYear };
       if (section) filter.section = section.toUpperCase();
       // Try with section first; fall back to no section if nothing found
       let timetable = await Timetable.findOne(filter).lean();
       if (!timetable && section) {
-        timetable = await Timetable.findOne({ classId }).lean();
+        timetable = await Timetable.findOne({ classId, academicYear: filter.academicYear, section: { $in: [null, ''] } }).lean();
       }
 
       // Resolve teacher names
@@ -449,14 +535,65 @@ const timetableController = {
     } catch (err) { next(err); }
   },
 
-  create: async (req, res, next) => {
+  // Every period of the logged-in teacher, across all classes
+  getTeacherTimetable: async (req, res, next) => {
     try {
       const { Timetable } = req.tenantDb;
-      const tt = await Timetable.findOneAndUpdate(
-        { classId: req.body.classId, section: req.body.section, academicYear: req.body.academicYear },
-        { ...req.body, createdBy: req.user._id },
-        { upsert: true, new: true }
-      );
+      const teacherId = isAdmin(req.user) ? req.query.teacherId : req.user.profileId;
+      const rows = await Timetable.find({ academicYear: req.school.currentAcademicYear, 'schedule.periods.teacherId': teacherId })
+        .populate('classId', 'name').lean();
+      const days = {};
+      rows.forEach(t => t.schedule.forEach(d => d.periods.forEach(p => {
+        if (String(p.teacherId) !== String(teacherId)) return;
+        (days[d.day] ||= []).push({ ...p, className: t.classId?.name, section: t.section });
+      })));
+      const schedule = Object.entries(days).map(([day, periods]) => ({ day, periods: periods.sort((a, b) => a.startTime.localeCompare(b.startTime)) }));
+      res.json({ success: true, data: { timetable: { schedule } } });
+    } catch (err) { next(err); }
+  },
+
+  create: async (req, res, next) => {
+    try {
+      const { Timetable, Teacher } = req.tenantDb;
+      const { classId } = req.body;
+      const section = (req.body.section || '').toUpperCase() || undefined;
+      const academicYear = req.body.academicYear || req.school.currentAcademicYear;
+      const teachers = new Map((await Teacher.find().select('firstName lastName').lean()).map(t => [String(t._id), fullName(t)]));
+
+      const schedule = (req.body.schedule || []).filter(d => d.periods?.length).map(d => ({
+        day: d.day,
+        periods: [...d.periods].sort((a, b) => String(a.startTime).localeCompare(String(b.startTime))).map((p, i) => {
+          const teacherId = p.teacherId?._id || p.teacherId || undefined;
+          return {
+            ...pick(p, ['startTime', 'endTime', 'subject', 'isBreak', 'breakLabel']), periodNumber: i + 1,
+            teacherId, teacherName: teacherId ? teachers.get(String(teacherId)) : p.teacherName
+          };
+        })
+      }));
+
+      for (const d of schedule) {
+        d.periods.forEach((p, i) => {
+          if (!p.startTime || !p.endTime || p.endTime <= p.startTime) throw new AppError(`${d.day}: end time must be after start time`, 400);
+          if (i && p.startTime < d.periods[i - 1].endTime) throw new AppError(`${d.day}: ${p.startTime} overlaps the period ending at ${d.periods[i - 1].endTime}`, 400);
+        });
+      }
+
+      // One teacher cannot be in two classes at the same time
+      const key = { classId, section: section || { $in: [null, ''] }, academicYear };
+      const mine = await Timetable.findOne(key);
+      const others = await Timetable.find({ academicYear, isActive: true, ...(mine && { _id: { $ne: mine._id } }) }).populate('classId', 'name').lean();
+      for (const d of schedule) for (const p of d.periods) {
+        if (!p.teacherId) continue;
+        for (const o of others) {
+          const clash = o.schedule.find(x => x.day === d.day)?.periods.find(x =>
+            String(x.teacherId) === String(p.teacherId) && x.startTime < p.endTime && p.startTime < x.endTime);
+          if (clash) throw new AppError(`${p.teacherName} already teaches ${o.classId?.name}${o.section ? ` ${o.section}` : ''} on ${d.day} ${clash.startTime}-${clash.endTime}`, 409);
+        }
+      }
+
+      const tt = mine || new Timetable({ classId, section, academicYear });
+      tt.set({ schedule, createdBy: req.user._id });
+      await tt.save();
       res.status(201).json({ success: true, message: 'Timetable saved', data: { timetable: tt } });
     } catch (err) { next(err); }
   },
@@ -504,63 +641,94 @@ const timetableController = {
 // ACCOUNTING CONTROLLER
 // ══════════════════════════════════════════════════════════════════════════════
 
+const EXPENSE_FIELDS = ['title', 'category', 'amount', 'date', 'paymentMode', 'paidTo', 'description', 'billNumber'];
+
 const accountingController = {
   createExpense: async (req, res, next) => {
     try {
-      const { Expense } = req.tenantDb;
-      const month = new Date(req.body.date || Date.now()).toISOString().slice(0, 7);
-      const expense = await Expense.create({ ...req.body, month, createdBy: req.user._id });
+      const body = pick(req.body, EXPENSE_FIELDS);
+      if (!(Number(body.amount) > 0)) return next(new AppError('Enter a valid amount', 400));
+      const date = dayKey(body.date || todayKey());
+      const expense = await req.tenantDb.Expense.create({
+        ...body, title: body.title || body.description, date, month: dayString(date).slice(0, 7),
+        academicYear: req.body.academicYear || req.school.currentAcademicYear, createdBy: req.user._id
+      });
       res.status(201).json({ success: true, message: 'Expense recorded', data: { expense } });
+    } catch (err) { next(err); }
+  },
+
+  // Salary entries come from payroll and stay in step with it
+  updateExpense: async (req, res, next) => {
+    try {
+      const expense = await req.tenantDb.Expense.findById(req.params.id);
+      if (!expense) return next(new AppError('Expense not found', 404));
+      if (await req.tenantDb.Teacher.exists({ 'salaryRecords.expenseId': expense._id })) return next(new AppError('This entry was created by payroll and cannot be edited', 400));
+      const body = pick(req.body, EXPENSE_FIELDS);
+      if (body.amount !== undefined && !(Number(body.amount) > 0)) return next(new AppError('Enter a valid amount', 400));
+      if (body.date) { body.date = dayKey(body.date); expense.month = dayString(body.date).slice(0, 7); }
+      expense.set(body);
+      await expense.save();
+      res.json({ success: true, message: 'Expense updated', data: { expense } });
+    } catch (err) { next(err); }
+  },
+
+  deleteExpense: async (req, res, next) => {
+    try {
+      const { Expense, Teacher } = req.tenantDb;
+      if (await Teacher.exists({ 'salaryRecords.expenseId': req.params.id })) return next(new AppError('This entry was created by payroll and cannot be deleted', 400));
+      const expense = await Expense.findByIdAndDelete(req.params.id);
+      if (!expense) return next(new AppError('Expense not found', 404));
+      res.json({ success: true, message: 'Expense deleted' });
     } catch (err) { next(err); }
   },
 
   getAllExpenses: async (req, res, next) => {
     try {
       const { Expense } = req.tenantDb;
-      const { month, category, academicYear, page = 1, limit = 20 } = req.query;
-      const filter = {};
-      if (month) filter.month = month;
-      if (category) filter.category = category;
-      if (academicYear) filter.academicYear = academicYear;
-
-      const skip = (parseInt(page) - 1) * parseInt(limit);
-      const [expenses, total] = await Promise.all([
-        Expense.find(filter).sort({ date: -1 }).skip(skip).limit(parseInt(limit)).lean(),
-        Expense.countDocuments(filter)
+      const { month, category, academicYear } = req.query;
+      const { page, limit, skip } = paginate(req.query);
+      const filter = { ...(month && { month }), ...(category && { category }), ...(academicYear && { academicYear }) };
+      const [expenses, total, sum] = await Promise.all([
+        Expense.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),
+        Expense.countDocuments(filter),
+        Expense.aggregate([{ $match: filter }, { $group: { _id: null, t: { $sum: '$amount' } } }])
       ]);
-
-      const totalAmount = expenses.reduce((s, e) => s + e.amount, 0);
-      res.json({ success: true, data: { expenses, totalAmount, pagination: { total, page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(total / parseInt(limit)) } } });
+      res.json({ success: true, data: { expenses, totalAmount: round2(sum[0]?.t || 0), pagination: pageInfo(total, page, limit) } });
     } catch (err) { next(err); }
   },
 
+  // Income is counted on the date money was received, expenses on the date paid
   getFinancialSummary: async (req, res, next) => {
     try {
       const { Expense, FeePayment } = req.tenantDb;
       const { academicYear, month } = req.query;
+      const range = month && monthRange(month);
+      if (month && !range) return next(new AppError('Month must look like 2026-12', 400));
+      const expFilter = { ...(academicYear && { academicYear }), ...(month && { month }) };
+      const feeFilter = academicYear ? { academicYear } : {};
+      const paidFilter = {
+        'paymentHistory.isCancelled': { $ne: true }, 'paymentHistory.isRefund': { $ne: true },
+        ...(range && { 'paymentHistory.paymentDate': istMomentRange(range.start, addDays(range.end, -1)) })
+      };
 
-      const expFilter = {};
-      const feeFilter = {};
-      if (academicYear) { expFilter.academicYear = academicYear; feeFilter.academicYear = academicYear; }
-      if (month) expFilter.month = month;
-
-      const [expenseAgg, feeAgg, expenseByCategory] = await Promise.all([
+      const [expenseByMonth, expenseByCategory, incomeByMonth, due] = await Promise.all([
         Expense.aggregate([{ $match: expFilter }, { $group: { _id: '$month', totalExpense: { $sum: '$amount' } } }, { $sort: { _id: 1 } }]),
-        FeePayment.aggregate([{ $match: feeFilter }, { $group: { _id: null, totalIncome: { $sum: '$paidAmount' }, totalDue: { $sum: '$dueAmount' } } }]),
-        Expense.aggregate([{ $match: expFilter }, { $group: { _id: '$category', total: { $sum: '$amount' } } }, { $sort: { total: -1 } }])
+        Expense.aggregate([{ $match: expFilter }, { $group: { _id: '$category', total: { $sum: '$amount' } } }, { $sort: { total: -1 } }]),
+        FeePayment.aggregate([
+          { $match: feeFilter }, { $unwind: '$paymentHistory' }, { $match: paidFilter },
+          { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$paymentHistory.paymentDate', timezone: 'Asia/Kolkata' } }, totalIncome: { $sum: '$paymentHistory.amount' } } },
+          { $sort: { _id: 1 } }
+        ]),
+        FeePayment.aggregate([{ $match: feeFilter }, { $group: { _id: null, due: { $sum: '$dueAmount' } } }])
       ]);
 
-      const totalExpense = expenseAgg.reduce((s, e) => s + e.totalExpense, 0);
-      const totalIncome = feeAgg[0]?.totalIncome || 0;
-
+      const totalExpense = round2(expenseByMonth.reduce((s, e) => s + e.totalExpense, 0));
+      const totalIncome = round2(incomeByMonth.reduce((s, e) => s + e.totalIncome, 0));
       res.json({
         success: true,
         data: {
-          totalIncome, totalExpense,
-          netProfit: totalIncome - totalExpense,
-          totalDue: feeAgg[0]?.totalDue || 0,
-          monthlyExpenses: expenseAgg,
-          expenseByCategory
+          totalIncome, totalExpense, netProfit: round2(totalIncome - totalExpense), totalDue: round2(due[0]?.due || 0),
+          monthlyExpenses: expenseByMonth, monthlyIncome: incomeByMonth, expenseByCategory
         }
       });
     } catch (err) { next(err); }
@@ -574,48 +742,70 @@ const accountingController = {
 const dashboardController = {
   getSchoolAdminDashboard: async (req, res, next) => {
     try {
-      const { Student, Teacher, Attendance, FeePayment, NoticeBoard, Leave } = req.tenantDb;
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
-      const currentYear = req.school.currentAcademicYear;
+      const { Student, Teacher, Attendance, FeePayment, NoticeBoard, Leave, Class, Enquiry, CalendarEvent, BookIssue } = req.tenantDb;
+      const today = todayKey();
+      const academicYear = req.school.currentAcademicYear;
+      await refreshOverdue(FeePayment);
 
       const [
-        totalStudents, totalTeachers,
-        todayAttendance, feeCollection,
-        pendingFees, recentAdmissions,
-        pendingLeaves, recentNotices
+        totalStudents, totalTeachers, registers, fees, todayFees, pendingFees, recentAdmissions,
+        pendingLeaves, recentNotices, classes, followUps, holiday, upcoming, overdueBooks, birthdays
       ] = await Promise.all([
-        Student.countDocuments({ status: 'active', academicYear: currentYear }),
+        Student.countDocuments({ status: 'active' }),
         Teacher.countDocuments({ status: 'active' }),
-        Attendance.find({ date: { $gte: today, $lte: todayEnd } }).lean(),
+        Attendance.find({ date: today }).lean(),
         FeePayment.aggregate([
-          { $match: { academicYear: currentYear } },
-          { $group: { _id: null, collected: { $sum: '$paidAmount' }, due: { $sum: '$dueAmount' }, total: { $sum: '$totalAmount' } } }
+          { $match: { academicYear } },
+          { $group: { _id: null, collected: { $sum: '$paidAmount' }, due: { $sum: '$dueAmount' }, total: { $sum: { $subtract: [{ $add: ['$totalAmount', { $ifNull: ['$lateFee', 0] }] }, { $add: ['$discount', { $ifNull: ['$scholarship', 0] }] }] } } } }
         ]),
-        FeePayment.countDocuments({ status: { $in: ['pending', 'partial', 'overdue'] }, academicYear: currentYear }),
+        FeePayment.aggregate([
+          { $unwind: '$paymentHistory' },
+          { $match: { 'paymentHistory.paymentDate': istMomentRange(today, today), 'paymentHistory.isCancelled': { $ne: true }, 'paymentHistory.isRefund': { $ne: true } } },
+          { $group: { _id: null, total: { $sum: '$paymentHistory.amount' } } }
+        ]),
+        FeePayment.countDocuments({ status: 'overdue' }),
         Student.find({ status: 'active' }).sort({ createdAt: -1 }).limit(5).populate('class', 'name').lean(),
         Leave.countDocuments({ status: 'pending' }),
-        NoticeBoard.find({ isActive: true }).sort({ publishDate: -1 }).limit(5).lean()
+        NoticeBoard.find({ isActive: true }).sort({ publishDate: -1 }).limit(5).lean(),
+        Class.find({ academicYear, isActive: true }).select('name sections').lean(),
+        Enquiry.countDocuments({ status: { $nin: ['admitted', 'closed'] }, followUpDate: { $lte: today } }),
+        CalendarEvent.findOne({ type: 'holiday', startDate: { $lte: today }, endDate: { $gte: today } }).lean(),
+        CalendarEvent.find({ endDate: { $gte: today } }).sort({ startDate: 1 }).limit(5).lean(),
+        BookIssue.countDocuments({ status: 'issued', dueDate: { $lt: today } }),
+        Student.find({
+          status: 'active',
+          $expr: { $and: [
+            { $eq: [{ $dayOfMonth: '$dateOfBirth' }, today.getUTCDate()] },
+            { $eq: [{ $month: '$dateOfBirth' }, today.getUTCMonth() + 1] }
+          ] }
+        }).select('firstName lastName section class').populate('class', 'name').limit(20).lean()
       ]);
 
-      let todayPresent = 0, todayAbsent = 0;
-      todayAttendance.forEach(a => {
-        a.records.forEach(r => {
-          if (r.status === 'present' || r.status === 'late') todayPresent++;
-          else todayAbsent++;
-        });
-      });
+      const statuses = registers.flatMap(a => a.records.map(r => r.status));
+      const present = statuses.filter(s => s === 'present' || s === 'late').length;
+      const marked = new Set(registers.map(a => `${a.classId}|${a.section || ''}`));
+      const occupied = await Student.aggregate([
+        { $match: { status: 'active', class: { $in: classes.map(c => c._id) } } }, { $group: { _id: { c: '$class', s: '$section' } } }
+      ]);
+      const names = new Map(classes.map(c => [String(c._id), c.name]));
+      const notMarked = holiday ? [] : occupied
+        .filter(o => !marked.has(`${o._id.c}|${o._id.s || ''}`))
+        .map(o => `${names.get(String(o._id.c))}${o._id.s ? ` ${o._id.s}` : ''}`).sort();
 
       res.json({
         success: true,
         data: {
           stats: {
-            totalStudents, totalTeachers, pendingFees, pendingLeaves,
-            todayAttendance: { present: todayPresent, absent: todayAbsent, total: todayPresent + todayAbsent, classesMarked: todayAttendance.length },
-            feeCollection: feeCollection[0] || { collected: 0, due: 0, total: 0 }
+            totalStudents, totalTeachers, pendingFees, pendingLeaves, followUps, overdueBooks,
+            collectedToday: round2(todayFees[0]?.total || 0),
+            todayAttendance: {
+              present, absent: statuses.length - present, total: statuses.length, classesMarked: registers.length,
+              attendancePercentage: statuses.length ? round2(present / statuses.length * 100) : 0
+            },
+            feeCollection: fees[0] || { collected: 0, due: 0, total: 0 }
           },
-          recentAdmissions, recentNotices
+          holiday: holiday?.title || null, notMarked, upcoming, recentAdmissions, recentNotices,
+          birthdays: birthdays.map(s => ({ name: fullName(s), className: `${s.class?.name || ''} ${s.section || ''}`.trim() }))
         }
       });
     } catch (err) { next(err); }
@@ -625,14 +815,13 @@ const dashboardController = {
     try {
       const { Homework, NoticeBoard, Attendance, Leave } = req.tenantDb;
       const teacherId = req.user.profileId;
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+      const today = todayKey();
 
       const [homeworks, notices, pendingLeaves, todayAttendance] = await Promise.all([
-        Homework.find({ assignedBy: teacherId, status: 'active' }).sort({ dueDate: 1 }).limit(5).lean(),
+        Homework.find({ assignedBy: teacherId, status: 'active', dueDate: { $gte: today } }).sort({ dueDate: 1 }).limit(5).lean(),
         NoticeBoard.find({ isActive: true, targetAudience: { $in: ['teachers', 'all'] } }).sort({ publishDate: -1 }).limit(5).lean(),
         Leave.countDocuments({ status: 'pending', applicantType: 'student' }),
-        Attendance.find({ markedBy: teacherId, date: { $gte: today } }).lean()
+        Attendance.find({ markedBy: teacherId, date: today }).lean()
       ]);
 
       res.json({ success: true, data: { homeworks, notices, pendingLeaves, todayMarked: todayAttendance.length } });
@@ -641,18 +830,21 @@ const dashboardController = {
 
   getStudentDashboard: async (req, res, next) => {
     try {
-      const { Attendance, FeePayment, Homework, Result, NoticeBoard, Student } = req.tenantDb;
+      const { FeePayment, Homework, Result, NoticeBoard, Student } = req.tenantDb;
       const studentId = req.user.profileId;
 
       // Get student's class first
       const student = await Student.findById(studentId).lean();
-      const homeworkFilter = { status: 'active', dueDate: { $gte: new Date() } };
-      if (student?.class) homeworkFilter.classId = student.class;
+      if (!student) return next(new AppError('Your student record was not found. Please contact the school office.', 404));
+      const homeworkFilter = {
+        status: 'active', dueDate: { $gte: todayKey() },
+        classId: student.class, section: { $in: [student.section || '', '', null] }
+      };
 
       const [fees, homeworks, results, notices] = await Promise.all([
-        FeePayment.find({ studentId, status: { $in: ['pending', 'partial', 'overdue'] } }).lean(),
+        FeePayment.find({ studentId, status: { $in: ['pending', 'partial', 'overdue'] }, dueAmount: { $gt: 0 } }).lean(),
         Homework.find(homeworkFilter).sort({ dueDate: 1 }).limit(5).lean(),
-        Result.find({ studentId }).sort({ createdAt: -1 }).limit(5).lean(),
+        Result.find({ studentId, isPublished: true }).sort({ createdAt: -1 }).limit(5).lean(),
         NoticeBoard.find({ isActive: true, targetAudience: { $in: ['students', 'all'] } }).sort({ publishDate: -1 }).limit(3).lean()
       ]);
 

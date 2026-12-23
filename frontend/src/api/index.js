@@ -39,6 +39,14 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    // PDF requests get their error message as a blob; read it back
+    if (error.response?.data instanceof Blob) {
+      try { error.response.data = JSON.parse(await error.response.data.text()); } catch { /* not JSON */ }
+    }
+    // "Validation failed" alone helps nobody: show the first real problem
+    const first = error.response?.data?.errors?.[0];
+    if (first?.message) error.response.data.message = first.message;
+
     const isAuthEndpoint = originalRequest?.url?.includes('/auth/login') ||
                             originalRequest?.url?.includes('/auth/refresh');
 
@@ -57,14 +65,17 @@ api.interceptors.response.use(
 
       const refreshToken = localStorage.getItem('refreshToken');
       if (!refreshToken) {
+        isRefreshing = false;
+        localStorage.clear();
         window.location.href = '/login';
         return Promise.reject(error);
       }
 
       try {
         const { data } = await axios.post(`${API_BASE}/auth/refresh`, { refreshToken });
-        const { accessToken } = data.data;
+        const { accessToken, refreshToken: newRefreshToken } = data.data;
         localStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('refreshToken', newRefreshToken); // the old one stops working
         api.defaults.headers.Authorization = `Bearer ${accessToken}`;
         processQueue(null, accessToken);
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
@@ -90,7 +101,12 @@ export const authAPI = {
   login:           (data) => api.post('/auth/login', data),
   logout:          ()     => api.post('/auth/logout'),
   getMe:           ()     => api.get('/auth/me'),
-  changePassword:  (data) => api.put('/auth/change-password', data),
+  // Changing the password ends old sessions, so keep the new tokens this returns
+  changePassword:  (data) => api.put('/auth/change-password', data).then(r => {
+    localStorage.setItem('accessToken', r.data.data.accessToken);
+    localStorage.setItem('refreshToken', r.data.data.refreshToken);
+    return r;
+  }),
   updateProfile:   (data) => api.put('/auth/update-profile', data),
   forgotPassword:  (data) => api.post('/auth/forgot-password', data),
   resetPassword:   (token, data) => api.post(`/auth/reset-password/${token}`, data),
@@ -118,6 +134,7 @@ export const superAdminAPI = {
 export const schoolAPI = {
   getMySchool: ()     => api.get('/schools/my-school'),
   updateSchool:(data) => api.put('/schools/my-school', data),
+  getActivity: (params) => api.get('/schools/activity-log', { params }),
   uploadLogo:  (formData) => api.post('/schools/my-school/logo', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),
@@ -135,6 +152,11 @@ export const studentAPI = {
   transfer:           (id, data)    => api.post(`/students/${id}/transfer`, data),
   getStats:           (params)      => api.get('/students/stats', { params }),
   resetCredentials:   (id)          => api.post(`/students/${id}/reset-credentials`),
+  resetParent:        (id, guardianId) => api.post(`/students/${id}/reset-credentials?for=parent`, { guardianId }),
+  setStatus:          (id, status)  => api.patch(`/students/${id}/status`, { status }),
+  importRows:         (data)        => api.post('/students/import', data, { timeout: 120000 }),
+  getCertificate:     (id, params)  => api.get(`/students/${id}/certificate`, { params, responseType: 'blob' }),
+  deleteDoc:          (id, docId)   => api.delete(`/students/${id}/documents/${docId}`),
   uploadPhoto:  (id, formData) => api.post(`/students/${id}/upload-photo`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),
@@ -150,6 +172,11 @@ export const teacherAPI = {
   create:             (data)      => api.post('/teachers', data),
   update:             (id, data)  => api.put(`/teachers/${id}`, data),
   addSalary:          (id, data)  => api.post(`/teachers/${id}/salary`, data),
+  updateSalary:       (id, recId, data) => api.put(`/teachers/${id}/salary/${recId}`, data),
+  paySalary:          (id, recId, data) => api.post(`/teachers/${id}/salary/${recId}/pay`, data),
+  deleteSalary:       (id, recId) => api.delete(`/teachers/${id}/salary/${recId}`),
+  getPayslip:         (id, recId) => api.get(`/teachers/${id}/salary/${recId}/payslip`, { responseType: 'blob' }),
+  runPayroll:         (data)      => api.post('/teachers/payroll/run', data, { timeout: 120000 }),
   getSalaryReport:    (params)    => api.get('/teachers/salary-records', { params }),
   resetCredentials:   (id)        => api.post(`/teachers/${id}/reset-credentials`),
   uploadPhoto:        (id, formData) => api.post(`/teachers/${id}/photo`, formData, {
@@ -164,6 +191,7 @@ export const classAPI = {
   create:   (data)     => api.post('/classes', data),
   update:   (id, data) => api.put(`/classes/${id}`, data),
   delete:   (id)       => api.delete(`/classes/${id}`),
+  rollover: (data)     => api.post('/classes/rollover', data),
 };
 
 // ─── Attendance API ────────────────────────────────────────────────────────────
@@ -173,6 +201,7 @@ export const attendanceAPI = {
   getTodaySummary:   ()       => api.get('/attendance/today-summary'),
   getMonthlyReport:  (params) => api.get('/attendance/monthly-report', { params }),
   getStudentHistory: (id, params) => api.get(`/attendance/student/${id}`, { params }),
+  getStaff:          (date)   => api.get('/attendance/teacher', { params: { date } }),
   markTeacher:       (data)   => api.post('/attendance/teacher', data),
 };
 
@@ -180,7 +209,16 @@ export const attendanceAPI = {
 export const feesAPI = {
   getStructures:      (params) => api.get('/fees/structures', { params }),
   createStructure:    (data)   => api.post('/fees/structures', data),
-  assignToStudent:    (data)   => api.post('/fees/assign', data),
+  updateStructure:    (id, data) => api.put(`/fees/structures/${id}`, data),
+  deleteStructure:    (id)     => api.delete(`/fees/structures/${id}`),
+  assignToStudent:    (data)   => api.post('/fees/assign', data, { timeout: 120000 }),
+  collectMultiple:    (data)   => api.post('/fees/collect', data),
+  cancelReceipt:      (receiptNo, reason) => api.post(`/fees/receipt/${receiptNo}/cancel`, { reason }),
+  setConcession:      (id, data) => api.patch(`/fees/${id}/concession`, data),
+  deleteFee:          (id)     => api.delete(`/fees/${id}`),
+  getDefaulters:      (params) => api.get('/fees/defaulters', { params }),
+  sendReminders:      (studentIds) => api.post('/fees/reminders', { studentIds }, { timeout: 120000 }),
+  getDayBook:         (params) => api.get('/fees/day-book', { params }),
   collectPayment:     (id, data) => api.post(`/fees/${id}/collect`, data),
   getStudentFees:     (id, params) => api.get(`/fees/student/${id}`, { params }),
   getPendingFees:     (params) => api.get('/fees/pending', { params }),
@@ -194,9 +232,11 @@ export const examAPI = {
   getById:         (id)          => api.get(`/exams/${id}`),
   create:          (data)        => api.post('/exams', data),
   update:          (id, data)    => api.put(`/exams/${id}`, data),
+  delete:          (id)          => api.delete(`/exams/${id}`),
+  getMarks:        (id)          => api.get(`/exams/${id}/marks`),
   enterMarks:      (id, data)    => api.post(`/exams/${id}/marks`, data),
   getResults:      (params)      => api.get('/exams/results', { params }),
-  publish:         (id)          => api.post(`/exams/${id}/publish`),
+  publish:         (id, publish = true) => api.post(`/exams/${id}/publish`, { publish }),
   getAnalysis:     (id)          => api.get(`/exams/${id}/analysis`),
   getReportCard:   (examId, studentId) =>
     api.get(`/exams/${examId}/report-card/${studentId}`, { responseType: 'blob' }),
@@ -225,11 +265,13 @@ export const leaveAPI = {
   getAll:  (params)    => api.get('/leaves', { params }),
   apply:   (data)      => api.post('/leaves', data),
   approve: (id, data)  => api.patch(`/leaves/${id}/approve`, data),
+  cancel:  (id)        => api.patch(`/leaves/${id}/cancel`),
 };
 
 // ─── Timetable API ─────────────────────────────────────────────────────────────
 export const timetableAPI = {
-  getMy:  ()       => api.get('/timetable/my'),          // students only
+  getMy:  (params) => api.get('/timetable/my', { params }), // students and parents
+  getTeacher: ()   => api.get('/timetable/teacher'),
   get:    (params) => api.get('/timetable', { params }),
   create: (data)   => api.post('/timetable', data),
 };
@@ -239,6 +281,8 @@ export const accountingAPI = {
   getSummary:      (params) => api.get('/accounting/summary', { params }),
   getExpenses:     (params) => api.get('/accounting/expenses', { params }),
   createExpense:   (data)   => api.post('/accounting/expenses', data),
+  updateExpense:   (id, data) => api.put(`/accounting/expenses/${id}`, data),
+  deleteExpense:   (id)     => api.delete(`/accounting/expenses/${id}`),
 };
 
 // ─── Scholarship API ───────────────────────────────────────────────────────────
@@ -277,4 +321,48 @@ export const reportAPI = {
 // ─── Parent API ────────────────────────────────────────────────────────────────
 export const parentAPI = {
   getChildren: () => api.get('/parents/children'),
+};
+
+// ─── Admissions ────────────────────────────────────────────────────────────────
+export const enquiryAPI = {
+  getAll:  (params)   => api.get('/enquiries', { params }),
+  getById: (id)       => api.get(`/enquiries/${id}`),
+  create:  (data)     => api.post('/enquiries', data),
+  update:  (id, data) => api.put(`/enquiries/${id}`, data),
+};
+export const publicAPI = { // no login
+  getSchool: (code)       => api.get(`/public/schools/${encodeURIComponent(code)}`),
+  apply:     (code, data) => api.post(`/public/schools/${encodeURIComponent(code)}/apply`, data),
+};
+
+// ─── Calendar ──────────────────────────────────────────────────────────────────
+export const calendarAPI = {
+  getAll: (params)   => api.get('/calendar', { params }),
+  create: (data)     => api.post('/calendar', data),
+  update: (id, data) => api.put(`/calendar/${id}`, data),
+  delete: (id)       => api.delete(`/calendar/${id}`),
+};
+
+// ─── Library ───────────────────────────────────────────────────────────────────
+export const libraryAPI = {
+  getBooks:   (params)   => api.get('/library/books', { params }),
+  createBook: (data)     => api.post('/library/books', data),
+  updateBook: (id, data) => api.put(`/library/books/${id}`, data),
+  deleteBook: (id)       => api.delete(`/library/books/${id}`),
+  getIssues:  (params)   => api.get('/library/issues', { params }),
+  issue:      (data)     => api.post('/library/issues', data),
+  returnBook: (id, data) => api.post(`/library/issues/${id}/return`, data),
+  payFine:    (id)       => api.post(`/library/issues/${id}/pay-fine`),
+  remind:     ()         => api.post('/library/issues/remind'),
+};
+
+// ─── Transport ─────────────────────────────────────────────────────────────────
+export const transportAPI = {
+  getAll:      ()         => api.get('/transport'),
+  create:      (data)     => api.post('/transport', data),
+  update:      (id, data) => api.put(`/transport/${id}`, data),
+  delete:      (id)       => api.delete(`/transport/${id}`),
+  getStudents: (id)       => api.get(`/transport/${id}/students`),
+  assign:      (id, data) => api.post(`/transport/${id}/students`, data),
+  unassign:    (studentId) => api.delete(`/transport/students/${studentId}`),
 };

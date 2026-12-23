@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { computeResult } = require('../../utils/results');
 
 // ─── EXAM MODEL ────────────────────────────────────────────────────────────────
 const examSchema = new mongoose.Schema({
@@ -113,20 +114,9 @@ const resultSchema = new mongoose.Schema({
   enteredAt: { type: Date }
 }, { timestamps: true });
 
-// Auto-calculate totals and grade
+// Auto-calculate totals, percentage, grade and pass/fail
 resultSchema.pre('save', function (next) {
-  const validMarks = this.marks.filter(m => !m.isAbsent && m.marksObtained !== null);
-  this.totalMarks = validMarks.reduce((s, m) => s + m.marksObtained, 0);
-  this.totalMaxMarks = this.marks.reduce((s, m) => s + m.maxMarks, 0);
-  this.obtainedPercentage = this.totalMaxMarks > 0
-    ? parseFloat(((this.totalMarks / this.totalMaxMarks) * 100).toFixed(2))
-    : 0;
-  // Check pass/fail
-  const failedSubjects = validMarks.filter(m => m.marksObtained < m.passMarks);
-  if (this.marks.some(m => m.isAbsent)) this.result = 'absent';
-  else if (failedSubjects.length > 0) this.result = 'fail';
-  else if (validMarks.length === this.marks.length) this.result = 'pass';
-  else this.result = 'pending';
+  this.set(computeResult(this.marks, this.$locals.gradingSystem));
   next();
 });
 

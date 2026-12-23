@@ -1,173 +1,109 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { examAPI, classAPI } from '../../api';
-import { Card, PageLoader, EmptyState, ProgressBar } from '../../components/common';
 import toast from 'react-hot-toast';
+import { examAPI } from '../../api';
+import { Card, PageLoader, EmptyState, ProgressBar, StatCard } from '../../components/common';
+import { Field } from '../../components/common/forms';
+import { downloadCsv, downloadPdf, errMsg } from '../../utils/helpers';
 
-const ROLE_BADGE = {
-  school_admin: { label: 'Admin', color: 'var(--primary)' },
-  teacher: { label: 'Teacher', color: 'var(--success)' },
-  super_admin: { label: 'Super Admin', color: 'var(--warning)' },
-};
+const BADGE = { pass: 'success', fail: 'danger', absent: 'gray', pending: 'warning' };
 
-function RoleBadge({ role }) {
-  const cfg = ROLE_BADGE[role] || { label: role || 'Unknown', color: 'var(--gray-400)' };
-  return (
-    <span style={{
-      fontSize: '0.72rem', background: cfg.color, color: '#fff',
-      padding: '2px 8px', borderRadius: 99, whiteSpace: 'nowrap'
-    }}>
-      {cfg.label}
-    </span>
-  );
-}
-
+// Results and class analysis, shared by admin and teachers
 export default function ResultsPage() {
-  const { school } = useSelector(s => s.auth);
+  const { school, user } = useSelector(s => s.auth);
+  const isAdmin = user?.role === 'school_admin';
+  const year = school?.currentAcademicYear;
   const [exams, setExams] = useState([]);
-  const [classes, setClasses] = useState([]);
-  const [selectedExam, setSelectedExam] = useState('');
-  const [selectedClass, setSelectedClass] = useState('');
+  const [examId, setExamId] = useState('');
+  const [section, setSection] = useState('');
   const [results, setResults] = useState([]);
+  const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [resultsLoading, setResultsLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const loadExams = useCallback(() => (year
+    ? examAPI.getAll({ academicYear: year }).then(r => setExams(r.data.data.exams || [])).catch(() => toast.error('Failed to load exams')).finally(() => setLoading(false))
+    : undefined), [year]);
+  useEffect(() => { loadExams(); }, [loadExams]);
 
   useEffect(() => {
-    Promise.all([
-      examAPI.getAll({ academicYear: school?.currentAcademicYear }),
-      classAPI.getAll({})
-    ])
-      .then(([eRes, cRes]) => {
-        setExams(eRes.data.data.exams || []);
-        setClasses(cRes.data.data.classes || []);
-      })
-      .catch(() => toast.error('Failed to load data'))
-      .finally(() => setLoading(false));
-  }, [school]);
-
-  const loadResults = async () => {
-    if (!selectedExam) return;
-    setResultsLoading(true);
-    try {
-      const { data } = await examAPI.getResults({
-        examId: selectedExam,
-        classId: selectedClass || undefined
-      });
-      setResults(data.data.results || []);
-    } catch { toast.error('Failed to load results'); }
-    finally { setResultsLoading(false); }
-  };
-
-  useEffect(() => { loadResults(); }, [selectedExam, selectedClass]);
-
-  const handlePublish = async (examId) => {
-    try {
-      await examAPI.publish(examId);
-      toast.success('Results published!');
-      setExams(prev => prev.map(e => e._id === examId ? { ...e, status: 'published' } : e));
-    } catch (err) { toast.error(err.response?.data?.message || 'Failed to publish'); }
-  };
+    setResults([]); setAnalysis(null); setSection('');
+    if (!examId) return undefined;
+    let current = true;
+    setBusy(true);
+    Promise.all([examAPI.getResults({ examId }), examAPI.getAnalysis(examId).catch(() => null)])
+      .then(([r, a]) => { if (current) { setResults(r.data.data.results || []); setAnalysis(a?.data.data || null); } })
+      .catch(() => toast.error('Failed to load results'))
+      .finally(() => current && setBusy(false));
+    return () => { current = false; };
+  }, [examId]);
 
   if (loading) return <PageLoader />;
+  const exam = exams.find(e => e._id === examId);
+  const sections = [...new Set(results.map(r => r.section).filter(Boolean))].sort();
+  const rows = results.filter(r => !section || r.section === section);
+
+  const publish = async () => {
+    try { await examAPI.publish(examId, !exam.isResultPublished); toast.success(exam.isResultPublished ? 'Results hidden' : 'Results published'); loadExams(); }
+    catch (err) { toast.error(errMsg(err)); }
+  };
+  const exportCsv = () => {
+    const subjects = exam.subjects.map(s => s.subjectName);
+    downloadCsv(`${exam.name}-${exam.className}.csv`, [
+      ['Rank', 'Roll No', 'Admission No', 'Name', 'Section', ...subjects, 'Total', 'Out of', '%', 'Grade', 'Result'],
+      ...rows.map(r => [r.rank, r.rollNumber, r.admissionNumber, r.studentName, r.section,
+        ...subjects.map(s => { const m = r.marks.find(x => x.subjectName === s); return m?.isAbsent ? 'AB' : m?.marksObtained; }),
+        r.totalMarks, r.totalMaxMarks, r.obtainedPercentage, r.grade, r.result])
+    ]);
+  };
 
   return (
     <div>
       <div className="page-header">
-        <div className="page-header-left"><h1>Exam Results</h1></div>
+        <div className="page-header-left"><h1>Exam Results</h1><p>Session {year}</p></div>
+        {exam && results.length > 0 && <div className="row-actions">
+          <button className="btn btn-outline" onClick={exportCsv}>⬇ CSV</button>
+          {isAdmin && <button className={`btn ${exam.isResultPublished ? 'btn-ghost' : 'btn-primary'}`} onClick={publish}>{exam.isResultPublished ? 'Unpublish' : 'Publish Results'}</button>}
+        </div>}
       </div>
+      <Card><div className="form-grid">
+        <Field label="Exam" value={examId} onChange={setExamId} options={[{ value: '', label: 'Select exam' }, ...exams.map(e => ({ value: e._id, label: `${e.name} · ${e.className || ''}${e.isResultPublished ? ' (published)' : ''}` }))]} />
+        {sections.length > 1 && <Field label="Section" value={section} onChange={setSection} options={[{ value: '', label: 'All sections' }, ...sections]} />}
+      </div></Card>
 
-      <Card title="Filter Results">
-        <div style={{ display: 'flex', gap: 16 }}>
-          <div className="form-group" style={{ flex: 1 }}>
-            <label className="form-label">Exam</label>
-            <select className="form-select" value={selectedExam} onChange={e => setSelectedExam(e.target.value)}>
-              <option value="">Select Exam</option>
-              {exams.map(ex => <option key={ex._id} value={ex._id}>{ex.name}</option>)}
-            </select>
-          </div>
-          <div className="form-group" style={{ flex: 1 }}>
-            <label className="form-label">Class (optional)</label>
-            <select className="form-select" value={selectedClass} onChange={e => setSelectedClass(e.target.value)}>
-              <option value="">All Classes</option>
-              {classes.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
-            </select>
-          </div>
-        </div>
-      </Card>
-
-      {selectedExam && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12, marginBottom: 4 }}>
-          {exams.find(e => e._id === selectedExam)?.status !== 'published' && (
-            <button className="btn btn-primary" onClick={() => handlePublish(selectedExam)}>Publish Results</button>
-          )}
-        </div>
-      )}
-
-      {resultsLoading ? <PageLoader /> : !selectedExam ? (
-        <div className="card mt-4" style={{ textAlign: 'center', padding: 40, color: 'var(--gray-400)' }}>
-          Select an exam to view results
-        </div>
-      ) : results.length === 0 ? (
-        <EmptyState icon="📝" title="No results found" description="Marks haven't been entered yet for the selected exam" />
-      ) : (
-        <Card title={`Results (${results.length} students)`} className="mt-4">
-          <div className="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Student</th>
-                  <th>Class</th>
-                  <th>Marks</th>
-                  <th>%</th>
-                  <th>Grade</th>
-                  <th>Result</th>
-                  <th>Entered By</th>
+      {busy ? <PageLoader /> : !examId ? <EmptyState icon="🏆" title="Select an exam" /> : !results.length
+        ? <EmptyState icon="📝" title="No marks entered yet" description="Open Exams and enter marks first." /> : <>
+          {analysis && <div className="grid-4 mt-4 mb-4">
+            <StatCard icon="✅" label={`Passed of ${analysis.total}`} value={analysis.passed} color="#16a34a" bg="#f0fdf4" />
+            <StatCard icon="📊" label="Class average" value={`${analysis.avgPercentage}%`} />
+            <StatCard icon="🏆" label="Highest" value={`${analysis.highest}%`} color="#d97706" bg="#fffbeb" />
+            <StatCard icon="⏳" label="Marks pending" value={analysis.pending} color="#dc2626" bg="#fef2f2" />
+          </div>}
+          <Card title={`${rows.length} students`}>
+            <div className="table-wrapper"><table>
+              <thead><tr><th>Rank</th><th>Student</th><th>Marks</th><th>%</th><th>Grade</th><th>Result</th><th /></tr></thead>
+              <tbody>{rows.map(r => (
+                <tr key={r._id}>
+                  <td>{r.rank || '—'}</td>
+                  <td><strong>{r.studentName}</strong><div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>Roll {r.rollNumber || '—'}{r.section && ` · ${r.section}`}</div></td>
+                  <td>{r.totalMarks}/{r.totalMaxMarks}</td>
+                  <td style={{ minWidth: 120 }}><ProgressBar value={r.obtainedPercentage || 0} /></td>
+                  <td><strong>{r.grade || '—'}</strong></td>
+                  <td><span className={`badge badge-${BADGE[r.result]}`}>{r.result}</span></td>
+                  <td>{r.result !== 'pending' && <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(examAPI.getReportCard(examId, r.studentId), `report-card-${r.admissionNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 Report Card</button>}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {results.map((r, i) => {
-                  // DB stores marks in `marks` array (not subjectMarks)
-                  const marksArr = r.marks || [];
-                  const totalMax = r.totalMaxMarks ?? marksArr.reduce((s, m) => s + (m.maxMarks || 0), 0);
-                  const totalObt = r.totalMarks ?? marksArr.reduce((s, m) => s + (m.isAbsent ? 0 : (m.marksObtained || 0)), 0);
-                  const pct = r.obtainedPercentage ?? (totalMax > 0 ? Math.round((totalObt / totalMax) * 100) : 0);
-                  return (
-                    <tr key={r._id}>
-                      <td style={{ color: 'var(--gray-400)' }}>{r.rank || i + 1}</td>
-                      <td style={{ fontWeight: 500 }}>
-                        {r.studentId?.firstName || r.studentName} {r.studentId?.lastName || ''}
-                        {r.rollNumber && (
-                          <div style={{ fontSize: '0.72rem', color: 'var(--gray-400)' }}>Roll: {r.rollNumber}</div>
-                        )}
-                      </td>
-                      <td>{r.className || r.studentId?.class?.name || '—'}</td>
-                      <td style={{ fontWeight: 500 }}>{totalObt}/{totalMax}</td>
-                      <td style={{ minWidth: 100 }}><ProgressBar value={pct} /></td>
-                      <td><strong>{r.grade || '—'}</strong></td>
-                      <td>
-                        <span className={`badge badge-${r.isPassed || r.result === 'pass' ? 'success' : r.result === 'absent' ? 'gray' : 'danger'}`}>
-                          {r.result === 'absent' ? 'Absent' : (r.isPassed || r.result === 'pass') ? 'Pass' : 'Fail'}
-                        </span>
-                      </td>
-                      <td>
-                        {r.enteredByRole ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                            <RoleBadge role={r.enteredByRole} />
-                            {r.enteredByName && (
-                              <span style={{ fontSize: '0.72rem', color: 'var(--gray-500)' }}>{r.enteredByName}</span>
-                            )}
-                          </div>
-                        ) : <span style={{ color: 'var(--gray-400)', fontSize: '0.8rem' }}>—</span>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+              ))}</tbody>
+            </table></div>
+          </Card>
+          {analysis?.subjectAnalysis.length > 0 && (
+            <Card title="Subject-wise" className="mt-4"><div className="table-wrapper"><table>
+              <thead><tr><th>Subject</th><th>Average</th><th>Highest</th><th>Passed</th><th>Failed</th><th>Pass %</th></tr></thead>
+              <tbody>{analysis.subjectAnalysis.map(s => (
+                <tr key={s.subjectName}><td><strong>{s.subjectName}</strong></td><td>{s.avgMarks} / {s.maxMarks}</td><td>{s.highest}</td><td>{s.passCount}</td><td>{s.failCount}</td><td>{s.passPercentage}%</td></tr>
+              ))}</tbody>
+            </table></div></Card>
+          )}
+        </>}
     </div>
   );
 }

@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { studentAPI, feesAPI, examAPI } from '../../api';
+import { studentAPI, feesAPI, examAPI, attendanceAPI } from '../../api';
 import { Card, PageLoader, Tabs, ProgressBar, Modal } from '../../components/common';
+import { Field, CredentialsModal } from '../../components/common/forms';
+import { inr, fmtDate, todayStr, downloadPdf, errMsg, titleCase, nameOf } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function StudentDetail() {
@@ -14,41 +16,104 @@ export default function StudentDetail() {
   const [loading, setLoading] = useState(true);
   const [credsModal, setCredsModal] = useState(null);
   const [resetting, setResetting] = useState(false);
+  const [receipts, setReceipts] = useState([]);
+  const [attendance, setAttendance] = useState(null);
+  const [tcForm, setTcForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [docType, setDocType] = useState('aadhaar');
 
-  useEffect(() => {
-    if (!id) return;
-    Promise.all([
+  const load = useCallback(() => {
+    // Only the student record is essential; the other tabs may fail on their own
+    const optional = (p) => p.catch(() => null);
+    return Promise.all([
       studentAPI.getById(id),
-      feesAPI.getStudentFees(id),
-      examAPI.getResults({ studentId: id })
+      optional(feesAPI.getStudentFees(id)),
+      optional(examAPI.getResults({ studentId: id })),
+      optional(attendanceAPI.getStudentHistory(id))
     ])
-      .then(([sRes, fRes, rRes]) => {
+      .then(([sRes, fRes, rRes, aRes]) => {
         setStudent(sRes.data.data.student);
-        setFees(fRes.data.data.fees || []);
-        setResults(rRes.data.data.results || []);
+        setFees(fRes?.data.data.fees || []);
+        setReceipts(fRes?.data.data.receipts || []);
+        setResults(rRes?.data.data.results || []);
+        setAttendance(aRes?.data.data.summary || null);
       })
-      .catch(() => toast.error('Failed to load student'))
+      .catch(err => toast.error(errMsg(err, 'Failed to load student')))
       .finally(() => setLoading(false));
   }, [id]);
+  useEffect(() => { load(); }, [load]);
 
   if (loading) return <PageLoader />;
   if (!student) return <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--gray-400)' }}>Student not found</div>;
 
-  const handleResetCredentials = async () => {
+  const handleReset = async (guardianId) => {
+    if (!window.confirm('Create a new password? The current one will stop working.')) return;
     setResetting(true);
     try {
-      const { data } = await studentAPI.resetCredentials(id);
-      setCredsModal(data.data);
-      toast.success('Credentials reset!');
+      const { data } = guardianId ? await studentAPI.resetParent(id, guardianId) : await studentAPI.resetCredentials(id);
+      setCredsModal([data.data]);
+      load();
+    } catch (err) { toast.error(errMsg(err, 'Failed to reset login')); }
+    finally { setResetting(false); }
+  };
+
+  const certificate = async (type) => {
+    let purpose;
+    if (type !== 'tc') {
+      purpose = window.prompt('Purpose (optional), e.g. bank account opening', '');
+      if (purpose === null) return;
+    }
+    try {
+      await downloadPdf(studentAPI.getCertificate(id, { type, purpose }), `${type}-${student.admissionNumber}.pdf`);
+    } catch (err) { toast.error(errMsg(err, 'Could not create the certificate')); }
+  };
+
+  const issueTc = async () => {
+    if (!tcForm.reason.trim()) return toast.error('Reason for leaving is required');
+    setSaving(true);
+    try {
+      const { data } = await studentAPI.transfer(id, tcForm);
+      toast.success(data.message);
+      setTcForm(null);
+      await load();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to reset credentials');
-    } finally { setResetting(false); }
+      const message = errMsg(err, 'Failed to issue TC');
+      if (err.response?.status === 409) setTcForm(f => ({ ...f, dues: message }));
+      else toast.error(message);
+    } finally { setSaving(false); }
+  };
+
+  const changeStatus = async (status) => {
+    if (!window.confirm(`Mark ${nameOf(student)} as ${status}? ${status === 'active' ? 'The login will work again.' : 'The login will stop working.'}`)) return;
+    try { await studentAPI.setStatus(id, status); toast.success(`Marked ${status}`); load(); }
+    catch (err) { toast.error(errMsg(err)); }
+  };
+
+  const uploadDocument = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return toast.error('File must be under 5 MB');
+    const fd = new FormData();
+    fd.append('type', docType);
+    fd.append('name', file.name);
+    fd.append('document', file);
+    setSaving(true);
+    try { await studentAPI.uploadDoc(id, fd); toast.success('Document uploaded'); load(); }
+    catch (err) { toast.error(errMsg(err, 'Upload failed')); }
+    finally { setSaving(false); }
+  };
+
+  const removeDocument = async (docId) => {
+    if (!window.confirm('Remove this document?')) return;
+    try { await studentAPI.deleteDoc(id, docId); load(); } catch (err) { toast.error(errMsg(err)); }
   };
 
   const TABS = [
     { key: 'profile', label: 'Profile' },
     { key: 'fees', label: `Fees (${fees.length})` },
     { key: 'results', label: `Results (${results.length})` },
+    { key: 'documents', label: `Documents (${student.documents?.length || 0})` },
   ];
 
   const Row = ({ label, value }) => (
@@ -59,7 +124,7 @@ export default function StudentDetail() {
   );
 
   const totalDue = fees.reduce((s, f) => s + (f.dueAmount || 0), 0);
-  const STATUS_COLOR = { paid: 'success', partial: 'warning', pending: 'danger', overdue: 'danger' };
+  const STATUS_COLOR = { paid: 'success', partial: 'warning', pending: 'danger', overdue: 'danger', waived: 'gray' };
 
   return (
     <div>
@@ -68,15 +133,26 @@ export default function StudentDetail() {
           <h1>{student.firstName} {student.lastName}</h1>
           <p>Adm. No: {student.admissionNumber} · {student.class?.name}{student.section ? ` - ${student.section}` : ''}</p>
         </div>
-        <div style={{ display: 'flex', gap: 12 }}>
+        <div className="row-actions">
           <button className="btn btn-ghost" onClick={() => navigate(-1)}>← Back</button>
-          <button className="btn btn-ghost" onClick={handleResetCredentials} disabled={resetting}
-            title="Generate new login password for this student">
-            {resetting ? '⏳' : '🔑'} Reset Login
-          </button>
-          <button className="btn btn-outline" onClick={() => navigate('/admin/students/promote')} title="Promote this student to the next class">🎓 Promote</button>
+          <button className="btn btn-ghost" onClick={() => handleReset()} disabled={resetting}>🔑 Reset Login</button>
+          {student.status === 'active'
+            ? <button className="btn btn-outline" onClick={() => navigate(`/admin/fees/collect/${id}`)}>💰 Collect Fee</button>
+            : student.status !== 'transferred' && <button className="btn btn-outline" onClick={() => changeStatus('active')}>Make Active</button>}
           <button className="btn btn-primary" onClick={() => navigate(`/admin/students/${id}/edit`)}>Edit</button>
         </div>
+      </div>
+
+      <div className="row-actions mb-4">
+        <button className="btn btn-ghost btn-sm" onClick={() => certificate('bonafide')}>📄 Bonafide</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => certificate('character')}>📄 Character</button>
+        {student.transferDetails?.tcNumber
+          ? <button className="btn btn-ghost btn-sm" onClick={() => certificate('tc')}>📄 Download TC ({student.transferDetails.tcNumber})</button>
+          : <button className="btn btn-ghost btn-sm" onClick={() => setTcForm({ reason: '', toSchool: '', date: todayStr(), conduct: 'Good' })}>🚪 Issue TC</button>}
+        {student.status === 'active' && <>
+          <button className="btn btn-ghost btn-sm" onClick={() => changeStatus('graduated')}>Mark Passed Out</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => changeStatus('dropout')}>Mark Dropout</button>
+        </>}
       </div>
 
       <div className="mb-4"><Tabs tabs={TABS} activeTab={tab} onTab={setTab} /></div>
@@ -86,11 +162,11 @@ export default function StudentDetail() {
           <Card title="Personal Details">
             <Row label="Full Name" value={`${student.firstName} ${student.lastName || ''}`} />
             <Row label="Gender" value={student.gender} />
-            <Row label="Date of Birth" value={student.dateOfBirth ? new Date(student.dateOfBirth).toLocaleDateString('en-IN') : null} />
+            <Row label="Date of Birth" value={fmtDate(student.dateOfBirth)} />
             <Row label="Blood Group" value={student.bloodGroup} />
             <Row label="Category" value={student.category} />
             <Row label="Aadhar No." value={student.aadharNumber} />
-            <Row label="Mobile" value={student.mobile} />
+            <Row label="Mobile" value={student.mobileNumber} />
             <Row label="Email" value={student.email} />
             <Row label="Status" value={<span className={`badge badge-${student.status === 'active' ? 'success' : 'gray'}`}>{student.status}</span>} />
           </Card>
@@ -100,12 +176,17 @@ export default function StudentDetail() {
             <Row label="Class" value={student.class?.name} />
             <Row label="Section" value={student.section} />
             <Row label="Academic Year" value={student.academicYear} />
-            <Row label="Admission Date" value={student.admissionDate ? new Date(student.admissionDate).toLocaleDateString('en-IN') : null} />
-            <Row label="Previous School" value={student.previousSchool} />
+            <Row label="Admission Date" value={fmtDate(student.admissionDate)} />
+            <Row label="Previous School" value={[student.previousSchool?.name, student.previousSchool?.class].filter(Boolean).join(', ')} />
+            <Row label="Address" value={['line1', 'village', 'taluka', 'district', 'state', 'pincode'].map(k => student.address?.current?.[k]).filter(Boolean).join(', ')} />
+            <Row label="Attendance" value={attendance?.total ? `${attendance.percentage}% (${attendance.present + attendance.late} of ${attendance.total} days)` : null} />
+            <Row label="Transport" value={student.transport?.routeId ? `${student.transport.routeId.name} · ${student.transport.stopName}` : null} />
             {student.guardians?.map((g, i) => (
               <div key={i}>
                 <Row label={`Guardian ${i + 1}`} value={`${g.name} (${g.relation})`} />
                 <Row label="Guardian Mobile" value={g.mobile} />
+                {(g.mobile || g.email) && <Row label="Parent Login" value={
+                  <button className="btn btn-ghost btn-sm" disabled={resetting} onClick={() => handleReset(g._id)}>{g.userId ? '🔑 Reset password' : '+ Create login'}</button>} />}
               </div>
             ))}
           </Card>
@@ -121,17 +202,52 @@ export default function StudentDetail() {
               <tbody>
                 {fees.map(fee => (
                   <tr key={fee._id}>
-                    <td style={{ fontWeight: 500, textTransform: 'capitalize' }}>{fee.feeType?.replace(/_/g, ' ')}</td>
+                    <td style={{ fontWeight: 500, textTransform: 'capitalize' }}>{fee.feeLabel || titleCase(fee.feeType)}</td>
                     <td>₹{(fee.totalAmount || 0).toLocaleString('en-IN')}</td>
                     <td style={{ color: 'var(--success)' }}>₹{(fee.paidAmount || 0).toLocaleString('en-IN')}</td>
                     <td style={{ color: 'var(--danger)', fontWeight: fee.dueAmount > 0 ? 600 : 400 }}>₹{(fee.dueAmount || 0).toLocaleString('en-IN')}</td>
                     <td><span className={`badge badge-${STATUS_COLOR[fee.status] || 'gray'}`}>{fee.status}</span></td>
-                    <td>{fee.dueDate ? new Date(fee.dueDate).toLocaleDateString('en-IN') : '—'}</td>
+                    <td>{fmtDate(fee.dueDate)}</td>
                   </tr>
                 ))}
               </tbody>
             </table></div>
           }
+          {receipts.length > 0 && <>
+            <h4 style={{ margin: '20px 0 8px', fontSize: '0.9rem' }}>Receipts</h4>
+            <div className="row-actions">
+              {receipts.map(rc => (
+                <button key={rc._id} className="btn btn-ghost btn-sm" onClick={() => downloadPdf(feesAPI.getReceipt(rc.receiptNumber), `${rc.receiptNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>
+                  📄 {rc.receiptNumber} · {inr(rc.totalAmount)}{rc.status === 'cancelled' ? ' (cancelled)' : ''}
+                </button>
+              ))}
+            </div>
+          </>}
+        </Card>
+      )}
+
+      {tab === 'documents' && (
+        <Card title="Documents" action={
+          <div className="row-actions">
+            <select className="form-select" style={{ width: 190 }} aria-label="Document type" value={docType} onChange={e => setDocType(e.target.value)}>
+              {['aadhaar', 'birth_certificate', 'transfer_certificate', 'marksheet', 'photo', 'other'].map(t => <option key={t} value={t}>{titleCase(t)}</option>)}
+            </select>
+            <label className="btn btn-primary btn-sm">{saving ? 'Uploading...' : '+ Upload'}
+              <input type="file" accept="image/jpeg,image/png,application/pdf" hidden disabled={saving} onChange={uploadDocument} />
+            </label>
+          </div>
+        }>
+          {!student.documents?.length
+            ? <p style={{ color: 'var(--gray-400)', textAlign: 'center', padding: 24 }}>No documents uploaded. JPG, PNG or PDF, up to 5 MB.</p>
+            : student.documents.map(d => (
+              <div key={d._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
+                <div><strong>{titleCase(d.type)}</strong> <span style={{ color: 'var(--gray-500)', fontSize: '0.8rem' }}>{d.name} · {fmtDate(d.uploadedAt)}</span></div>
+                <div className="row-actions">
+                  <a className="btn btn-ghost btn-sm" href={d.url} target="_blank" rel="noreferrer">Open</a>
+                  <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => removeDocument(d._id)}>Remove</button>
+                </div>
+              </div>
+            ))}
         </Card>
       )}
 
@@ -139,27 +255,28 @@ export default function StudentDetail() {
         results.length === 0
           ? <Card><p style={{ color: 'var(--gray-400)', textAlign: 'center', padding: 40 }}>No exam results yet</p></Card>
           : results.map(result => {
-            const totalMax = result.subjectMarks?.reduce((s, m) => s + m.maxMarks, 0) || 0;
-            const totalObt = result.subjectMarks?.reduce((s, m) => s + m.marksObtained, 0) || 0;
-            const pct = totalMax > 0 ? Math.round((totalObt / totalMax) * 100) : 0;
+            const pct = result.obtainedPercentage || 0;
+            const label = { pass: 'PASS', fail: 'FAIL', absent: 'ABSENT' }[result.result] || 'PENDING';
             return (
-              <Card key={result._id} title={result.examId?.name || 'Exam'} className="mb-4">
+              <Card key={result._id} title={result.examName || result.examId?.name || 'Exam'} className="mb-4" action={
+                label !== 'PENDING' && <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(examAPI.getReportCard(result.examId?._id, id), `report-card-${student.admissionNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 Report Card</button>}>
                 <div style={{ display: 'flex', gap: 32, marginBottom: 12 }}>
                   <div><div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary)' }}>{pct}%</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>Score</div></div>
-                  <div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{totalObt}/{totalMax}</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>Marks</div></div>
-                  <div><div style={{ fontSize: '1.3rem', fontWeight: 700, color: result.isPassed ? 'var(--success)' : 'var(--danger)' }}>{result.isPassed ? 'PASS' : 'FAIL'}</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>Result</div></div>
+                  <div><div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{result.totalMarks}/{result.totalMaxMarks}</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>Marks</div></div>
+                  <div><div style={{ fontSize: '1.3rem', fontWeight: 700, color: result.result === 'pass' ? 'var(--success)' : result.result === 'fail' ? 'var(--danger)' : 'var(--gray-500)' }}>{label}</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>Result</div></div>
                 </div>
                 <ProgressBar value={pct} />
-                {result.subjectMarks?.length > 0 && (
+                {result.marks?.length > 0 && (
                   <div className="table-wrapper mt-4"><table>
                     <thead><tr><th>Subject</th><th>Marks</th><th>Max</th><th>Status</th></tr></thead>
                     <tbody>
-                      {result.subjectMarks.map((m, i) => (
+                      {result.marks.map((m, i) => (
                         <tr key={i}>
                           <td>{m.subjectName}</td>
-                          <td style={{ fontWeight: 500 }}>{m.marksObtained}</td>
+                          <td style={{ fontWeight: 500 }}>{m.isAbsent ? 'AB' : m.marksObtained ?? '—'}</td>
                           <td>{m.maxMarks}</td>
-                          <td><span className={`badge badge-${m.marksObtained >= m.passMarks ? 'success' : 'danger'}`}>{m.marksObtained >= m.passMarks ? 'Pass' : 'Fail'}</span></td>
+                          <td>{m.isAbsent ? 'Absent' : m.marksObtained == null ? '—'
+                            : <span className={`badge badge-${m.marksObtained >= m.passMarks ? 'success' : 'danger'}`}>{m.marksObtained >= m.passMarks ? 'Pass' : 'Fail'}</span>}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -208,39 +325,30 @@ export default function StudentDetail() {
         </Card>
       )}
 
-      {/* Credentials Modal */}
-      <Modal isOpen={!!credsModal} onClose={() => setCredsModal(null)} title="🔑 Login Credentials">
-        {credsModal && (
-          <div>
-            <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: 20, marginBottom: 16 }}>
-              <div style={{ marginBottom: 12, fontSize: '0.875rem', color: '#166534' }}>
-                ✅ Login credentials generated. Share these with the student.
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)', marginBottom: 2 }}>Email / Username</div>
-                  <code style={{ background: '#fff', padding: '6px 12px', borderRadius: 6, border: '1px solid var(--gray-200)', display: 'block', fontWeight: 600 }}>
-                    {credsModal.email}
-                  </code>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)', marginBottom: 2 }}>Password</div>
-                  <code style={{ background: '#fff', padding: '6px 12px', borderRadius: 6, border: '1px solid var(--gray-200)', display: 'block', fontWeight: 600, color: 'var(--primary)' }}>
-                    {credsModal.password}
-                  </code>
-                </div>
-              </div>
+      <Modal isOpen={!!tcForm} onClose={() => setTcForm(null)} title="Issue Transfer Certificate" footer={<>
+        <button className="btn btn-ghost" onClick={() => setTcForm(null)}>Cancel</button>
+        <button className="btn btn-danger" onClick={issueTc} disabled={saving || (tcForm?.dues && !tcForm.ignoreDues)}>{saving ? 'Issuing...' : 'Issue TC'}</button>
+      </>}>
+        {tcForm && <>
+          <div className="note note-warning">The student will be marked as transferred and the login will stop working.</div>
+          {tcForm.dues && (
+            <div className="note note-danger">
+              {tcForm.dues}
+              <label style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <input type="checkbox" checked={!!tcForm.ignoreDues} onChange={e => setTcForm(f => ({ ...f, ignoreDues: e.target.checked }))} /> Issue the TC anyway
+              </label>
             </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--gray-400)' }}>
-              ⚠️ {credsModal.note || 'Save these credentials. The password is shown only once.'}
-            </p>
-            <button className="btn btn-primary mt-4 w-full" onClick={() => {
-              navigator.clipboard?.writeText(`Email: ${credsModal.email}\nPassword: ${credsModal.password}`);
-              toast.success('Copied to clipboard!');
-            }}>📋 Copy to Clipboard</button>
+          )}
+          <div className="form-grid">
+            <Field label="Date of leaving" type="date" value={tcForm.date} onChange={v => setTcForm(f => ({ ...f, date: v }))} />
+            <Field label="Conduct" value={tcForm.conduct} onChange={v => setTcForm(f => ({ ...f, conduct: v }))} options={['Excellent', 'Good', 'Satisfactory']} />
+            <Field label="Reason for leaving" required full value={tcForm.reason} onChange={v => setTcForm(f => ({ ...f, reason: v }))} />
+            <Field label="School joining next" full value={tcForm.toSchool} onChange={v => setTcForm(f => ({ ...f, toSchool: v }))} />
           </div>
-        )}
+        </>}
       </Modal>
+
+      <CredentialsModal creds={credsModal} onClose={() => setCredsModal(null)} />
     </div>
   );
 }

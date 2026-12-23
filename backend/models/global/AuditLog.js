@@ -25,14 +25,7 @@ const auditLogSchema = new mongoose.Schema({
     ],
     required: true
   },
-  module: {
-    type: String,
-    enum: [
-      'auth', 'student', 'teacher', 'attendance', 'fees',
-      'exam', 'homework', 'notice_board', 'parent', 'accounting',
-      'class', 'timetable', 'leave', 'scholarship', 'school', 'user', 'report', 'notification'
-    ]
-  },
+  module: { type: String },
   description: { type: String },
 
   // Request Details
