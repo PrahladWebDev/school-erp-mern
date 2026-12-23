@@ -78,13 +78,13 @@ export default function StudentsPage() {
       <div className="page-header">
         <div className="page-header-left">
           <h1>Students</h1>
-          <p>{pagination?.total || 0} students match these filters</p>
+          <p>{school?.oldSession ? `${pagination?.total || 0} students studied here in ${school.currentAcademicYear}` : `${pagination?.total || 0} students match these filters`}</p>
         </div>
         <div className="page-header-actions">
           <button className="btn btn-outline" onClick={openStats}><Icon e="📊" size={16} /> Stats</button>
           <button className="btn btn-outline" onClick={exportCsv} disabled={exporting}>{withIcon(exporting ? 'Exporting...' : '⬇ Export')}</button>
-          <button className="btn btn-outline" onClick={() => navigate('/admin/students/import')}><Icon e="⬆" size={16} /> Import CSV</button>
-          <button className="btn btn-primary" onClick={() => navigate('/admin/students/add')}>+ Admit Student</button>
+          <button className="edit-only btn btn-outline" onClick={() => navigate('/admin/students/import')}><Icon e="⬆" size={16} /> Import CSV</button>
+          <button className="edit-only btn btn-primary" onClick={() => navigate('/admin/students/add')}>+ Admit Student</button>
         </div>
       </div>
 
@@ -100,14 +100,14 @@ export default function StudentsPage() {
             <option value="">All Sections</option>
             {(classes.find(c => c._id === filters.classId)?.sections || [...new Set(classes.flatMap(c => c.sections || []))].sort()).map(s => <option key={s} value={s}>Section {s}</option>)}
           </select>
-          <select className="form-select" style={{ width:130 }} value={filters.status} onChange={e => setFilter('status', e.target.value)}>
+          {!school?.oldSession && <select className="form-select" style={{ width:130 }} value={filters.status} onChange={e => setFilter('status', e.target.value)}>
             <option value="all">All Status</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
             <option value="transferred">Transferred</option>
             <option value="graduated">Passed Out</option>
             <option value="dropout">Dropout</option>
-          </select>
+          </select>}
           <select className="form-select" style={{ width:120 }} value={filters.gender} onChange={e => setFilter('gender', e.target.value)}>
             <option value="">All Gender</option>
             <option value="male">Male</option>
@@ -124,14 +124,14 @@ export default function StudentsPage() {
         <div className="card">
           {students.length === 0 ? (
             <EmptyState icon="👨‍🎓" title="No students found" description="Try adjusting your filters or admit a new student."
-              action={<button className="btn btn-primary" onClick={() => navigate('/admin/students/add')}>Admit Student</button>} />
+              action={<button className="edit-only btn btn-primary" onClick={() => navigate('/admin/students/add')}>Admit Student</button>} />
           ) : (
             <>
               <div className="table-wrapper">
                 <table>
                   <thead><tr>
                     <th>Student</th><th>Adm. No</th><th>Class</th><th>Gender</th>
-                    <th>Parent Mobile</th><th>Status</th><th>Actions</th>
+                    <th>Parent Mobile</th><th>{school?.oldSession ? 'Status now' : 'Status'}</th><th>Actions</th>
                   </tr></thead>
                   <tbody>
                     {students.map(s => (
@@ -153,8 +153,8 @@ export default function StudentsPage() {
                         <td>
                           <div style={{ display:'flex', gap:6 }}>
                             <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/students/${s._id}`)}>View</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/students/${s._id}/edit`)}>Edit</button>
-                            {s.status === 'active' && <button className="btn btn-ghost btn-sm" style={{ color:'var(--danger)' }} onClick={() => setDeleteId(s._id)}>Deactivate</button>}
+                            <button className="edit-only btn btn-ghost btn-sm" onClick={() => navigate(`/admin/students/${s._id}/edit`)}>Edit</button>
+                            {s.status === 'active' && <button className="edit-only btn btn-ghost btn-sm" style={{ color:'var(--danger)' }} onClick={() => setDeleteId(s._id)}>Deactivate</button>}
                           </div>
                         </td>
                       </tr>

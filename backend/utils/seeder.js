@@ -9,6 +9,8 @@
  *   1. everything is backed up to files (see backup.js)
  *   2. the new schools are built in new databases
  *   3. only when all of that worked, the old data is removed
+ * Last year's records (seedLastYear.js) are only ever added, also to demo
+ * schools that are already in use.
  * The deploy workflow runs it on every push. To make a normal push replace the
  * data again, raise SEED_VERSION. Set SEED_DEMO=false in .env once a real
  * school uses this site: then this script never touches the data.
@@ -27,6 +29,8 @@ const { getCounterModel, yy } = require('./counter');
 const { todayKey, addDays, sessionRange } = require('./dates');
 const { backupAll } = require('./backup');
 const { seedSchool } = require('./seedSchool');
+const { addLastYear } = require('./seedLastYear');
+const { addImages } = require('./seedImages');
 const { PASSWORDS, SCHOOLS } = require('./demoData');
 
 const SEED_VERSION = 1;
@@ -126,5 +130,5 @@ const run = async () => {
   console.log(`✅ ${users.length} demo logins are ready on the login page`);
 };
 
-run().then(() => closeAllConnections()).then(() => process.exit(0))
+run().then(addLastYear).then(addImages).then(() => closeAllConnections()).then(() => process.exit(0))
   .catch(err => { console.error('❌ Seeding failed:', err); process.exit(1); });

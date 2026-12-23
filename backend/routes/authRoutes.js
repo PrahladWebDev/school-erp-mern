@@ -1,5 +1,6 @@
 'use strict';
 
+const { uploadAvatar } = require('../config/cloudinary');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
@@ -33,5 +34,6 @@ router.get('/me', authController.getMe);
 router.post('/logout', authController.logout);
 router.put('/change-password', authController.changePassword);
 router.put('/update-profile', authController.updateProfile);
+router.post('/avatar', uploadAvatar.single('photo'), authController.uploadAvatar);
 
 module.exports = router;

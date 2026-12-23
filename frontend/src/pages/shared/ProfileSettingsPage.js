@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Icon, withIcon } from '../../components/common/Icon';
 import { useSelector, useDispatch } from 'react-redux';
-import { studentAPI, teacherAPI, parentAPI, authAPI } from '../../api';
+import { studentAPI, teacherAPI, parentAPI, authAPI, media } from '../../api';
 import { Card, PageLoader, Tabs } from '../../components/common';
 import { fetchMe } from '../../store/slices/authSlice';
 import LangSwitch from '../../components/common/LangSwitch';
@@ -177,6 +177,16 @@ export default function ProfileSettingsPage() {
     { key: 'settings', label: '⚙️ App Settings' },
   ];
 
+  const changePhoto = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) return toast.error('The photo must be under 2 MB');
+    const fd = new FormData(); fd.append('photo', file);
+    try { await authAPI.uploadAvatar(fd); toast.success('Photo updated'); dispatch(fetchMe()); }
+    catch (err) { toast.error(err.response?.data?.message || 'The photo could not be uploaded'); }
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -193,7 +203,7 @@ export default function ProfileSettingsPage() {
             fontWeight: 700, boxShadow: `0 4px 16px ${color}40`,
           }}>
             {user?.avatar?.url
-              ? <img src={user.avatar.url} alt="avatar" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+              ? <img src={media(user.avatar.url)} alt="avatar" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
               : initials
             }
           </div>
@@ -206,6 +216,7 @@ export default function ProfileSettingsPage() {
               {user?.email && (
                 <span style={{ color: 'var(--gray-500)', fontSize: '0.92rem' }}>{user.email}</span>
               )}
+              <label className="btn btn-ghost btn-sm">{user?.avatar?.url ? 'Change photo' : 'Add photo'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={changePhoto} /></label>
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { attendanceAPI, classAPI, reportAPI } from '../../api';
 import { Card, PageLoader, ProgressBar } from '../../components/common';
 import { downloadPdf, errMsg } from '../../utils/helpers';
+import { sessionDay } from '../../utils/session';
 import toast from 'react-hot-toast';
 
 export default function AttendanceReportPage() {
@@ -14,7 +15,7 @@ export default function AttendanceReportPage() {
   const [classesLoading, setClassesLoading] = useState(true);
   const [form, setForm] = useState({
     classId: '', section: '',
-    month: (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; })()
+    month: sessionDay(school).slice(0, 7)
   });
 
   useEffect(() => {

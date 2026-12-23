@@ -1,6 +1,7 @@
 node_modules/
 backend/.env
 backend/logs/
+backend/uploads/
 frontend/.env.production.local
 frontend/build/
 .DS_Store

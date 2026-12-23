@@ -3,6 +3,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/global/User');
 const AppError = require('../utils/AppError');
+const { applySession } = require('../utils/session');
 
 // ─── Protect: Verify JWT ───────────────────────────────────────────────────────
 const protect = async (req, res, next) => {
@@ -83,6 +84,7 @@ const schoolBoundary = (req, res, next) => {
   if (!userSchoolId || userSchoolId !== requestSchoolId) {
     return next(new AppError('Access denied. You can only access your school\'s data.', 403));
   }
+  try { applySession(req); } catch (err) { return next(err); } // admin looking at an old session
   next();
 };
 

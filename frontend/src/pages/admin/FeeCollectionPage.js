@@ -131,8 +131,8 @@ export default function FeeCollectionPage() {
                     <td>{row ? <input className="form-input" style={{ width: 90 }} type="number" min="0" value={row.lateFee} aria-label="Late fee" onChange={e => setRow(f, 'lateFee', e.target.value)} /> : (f.suggestedLateFee ? inr(f.suggestedLateFee) : '—')}</td>
                     <td>{row && <input className="form-input" style={{ width: 110 }} type="number" min="1" value={row.amount} aria-label="Amount to pay" onChange={e => setRow(f, 'amount', e.target.value)} />}</td>
                     <td><div className="row-actions">
-                      {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => setConcession({ id: f._id, label: f.feeLabel, discount: f.discount || '', reason: f.discountReason || '' })}>Concession</button>}
-                      {isAdmin && !f.paymentHistory?.length && <button className="btn btn-ghost btn-sm" aria-label={`Remove ${f.feeLabel}`} onClick={() => removeFee(f)}><Icon e="✕" size={16} /></button>}
+                      {isAdmin && <button className="edit-only btn btn-ghost btn-sm" onClick={() => setConcession({ id: f._id, label: f.feeLabel, discount: f.discount || '', reason: f.discountReason || '' })}>Concession</button>}
+                      {isAdmin && !f.paymentHistory?.length && <button className="edit-only btn btn-ghost btn-sm" aria-label={`Remove ${f.feeLabel}`} onClick={() => removeFee(f)}><Icon e="✕" size={16} /></button>}
                     </div></td>
                   </tr>
                 );
@@ -168,7 +168,7 @@ export default function FeeCollectionPage() {
                   <td><div className="row-actions">
                     <button className="btn btn-ghost btn-sm" onClick={() => receipt(r.receiptNumber)}><Icon e="📄" size={16} /> PDF</button>
                     {r.status === 'cancelled' ? <span className="badge badge-danger" title={r.cancelReason}>Cancelled</span>
-                      : isAdmin && <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => cancelReceipt(r.receiptNumber)}>Cancel</button>}
+                      : isAdmin && <button className="edit-only btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => cancelReceipt(r.receiptNumber)}>Cancel</button>}
                   </div></td>
                 </tr>
               ))}</tbody>

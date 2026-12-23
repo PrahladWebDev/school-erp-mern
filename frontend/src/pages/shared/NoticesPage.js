@@ -42,10 +42,10 @@ export default function NoticesPage() {
     if (!form.title || !form.content) return toast.error('Title and content are required');
     setSaving(true);
     try {
-      await noticeAPI.create(form);
-      toast.success('Notice published!');
+      const { _id, ...body } = form;
+      if (_id) await noticeAPI.update(_id, { ...body, expiryDate: body.expiryDate || null }); else await noticeAPI.create(body);
+      toast.success(_id ? 'Notice updated' : 'Notice published!');
       setCreateModal(false);
-      setForm({ title:'', content:'', category:'general', targetAudience:['all'], expiryDate:'' });
       load();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
     finally { setSaving(false); }
@@ -57,7 +57,7 @@ export default function NoticesPage() {
     <div>
       <div className="page-header">
         <div className="page-header-left"><h1>Notice Board</h1><p>{pagination.total || 0} notices</p></div>
-        {canCreate && <button className="btn btn-primary" onClick={() => setCreateModal(true)}><Icon e="📢" size={16} /> Post Notice</button>}
+        {canCreate && <button className="btn btn-primary" onClick={() => { setForm({ title:'', content:'', category:'general', targetAudience:['all'], expiryDate:'' }); setCreateModal(true); }}><Icon e="📢" size={16} /> Post Notice</button>}
       </div>
 
       <div className="card mb-5">
@@ -104,7 +104,10 @@ export default function NoticesPage() {
       )}
 
       {/* View Modal */}
-      <Modal isOpen={!!selected} onClose={() => setSelected(null)} title={selected?.title} size="modal-lg">
+      <Modal isOpen={!!selected} onClose={() => setSelected(null)} title={selected?.title} size="modal-lg" footer={canCreate && selected?.createdBy === user?._id ? <button className="btn btn-primary" onClick={() => {
+        setForm({ _id: selected._id, title: selected.title, content: selected.content, category: selected.category, targetAudience: selected.targetAudience, expiryDate: selected.expiryDate ? selected.expiryDate.slice(0, 10) : '' });
+        setSelected(null); setCreateModal(true);
+      }}>Edit</button> : undefined}>
         {selected && (
           <div>
             <div style={{ display:'flex', gap:8, marginBottom:16 }}>
@@ -122,10 +125,10 @@ export default function NoticesPage() {
       </Modal>
 
       {/* Create Modal */}
-      <Modal isOpen={createModal} onClose={() => setCreateModal(false)} title="Post New Notice"
+      <Modal isOpen={createModal} onClose={() => setCreateModal(false)} title={form._id ? 'Edit Notice' : 'Post New Notice'}
         footer={<>
           <button className="btn btn-ghost" onClick={() => setCreateModal(false)}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleCreate} disabled={saving}>{saving ? 'Posting...' : 'Post Notice'}</button>
+          <button className="btn btn-primary" onClick={handleCreate} disabled={saving}>{saving ? 'Saving...' : form._id ? 'Save' : 'Post Notice'}</button>
         </>}
       >
         <div className="form-group">

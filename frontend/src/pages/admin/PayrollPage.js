@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../components/common/Icon';
+import { useSelector } from 'react-redux';
+import { sessionDay } from '../../utils/session';
 import toast from 'react-hot-toast';
 import { teacherAPI } from '../../api';
 import { Card, PageLoader, Modal, StatCard } from '../../components/common';
@@ -12,7 +14,8 @@ const DEDUCT = [['pf', 'Provident fund'], ['tax', 'Tax'], ['other', 'Absence / o
 const sum = (o) => Object.values(o).reduce((s, v) => s + (Number(v) || 0), 0);
 
 export default function PayrollPage() {
-  const [month, setMonth] = useState(monthStr());
+  const school = useSelector(s => s.auth.school);
+  const [month, setMonth] = useState(sessionDay(school).slice(0, 7));
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deductAbsence, setDeduct] = useState(false);
@@ -44,8 +47,8 @@ export default function PayrollPage() {
         <div className="page-header-left"><h1>Payroll</h1><p>Create the month's salaries, adjust them, then mark them paid</p></div>
         <div className="row-actions" style={{ alignItems: 'center' }}>
           <input className="form-input" style={{ width: 170 }} type="month" aria-label="Month" max={monthStr()} value={month} onChange={e => e.target.value && setMonth(e.target.value)} />
-          <label style={{ fontSize: '0.95rem', display: 'flex', gap: 6 }}><input type="checkbox" checked={deductAbsence} onChange={e => setDeduct(e.target.checked)} /> Deduct for absence</label>
-          <button className="btn btn-primary" onClick={run} disabled={saving}>Create Salaries</button>
+          <label className="edit-only" style={{ fontSize: '0.95rem', display: 'flex', gap: 6 }}><input type="checkbox" checked={deductAbsence} onChange={e => setDeduct(e.target.checked)} /> Deduct for absence</label>
+          <button className="edit-only btn btn-primary" onClick={run} disabled={saving}>Create Salaries</button>
         </div>
       </div>
       <div className="grid-3 mb-4">
@@ -71,9 +74,9 @@ export default function PayrollPage() {
                     <td><span className={`badge badge-${r.status === 'paid' ? 'success' : 'warning'}`}>{r.status}</span>{r.paidDate && <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{fmtDate(r.paidDate)}</div>}</td>
                     <td><div className="row-actions">
                       {r.status !== 'paid' && <>
-                        <button className="btn btn-primary btn-sm" onClick={() => setPay({ id: s.teacherId, recId: r._id, name: s.name, amount: r.netSalary, paymentMode: 'bank_transfer', paidDate: todayStr() })}>Pay</button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => setEdit({ id: s.teacherId, recId: r._id, name: s.name, basicSalary: r.basicSalary, allowances: { hra: 0, da: 0, ta: 0, other: 0, ...r.allowances }, deductions: { pf: 0, tax: 0, other: 0, ...r.deductions }, remarks: r.remarks || '' })}>Edit</button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => window.confirm(`Delete the salary of ${s.name} for ${month}?`) && act(() => teacherAPI.deleteSalary(s.teacherId, r._id))}>Delete</button>
+                        <button className="edit-only btn btn-primary btn-sm" onClick={() => setPay({ id: s.teacherId, recId: r._id, name: s.name, amount: r.netSalary, paymentMode: 'bank_transfer', paidDate: todayStr() })}>Pay</button>
+                        <button className="edit-only btn btn-ghost btn-sm" onClick={() => setEdit({ id: s.teacherId, recId: r._id, name: s.name, basicSalary: r.basicSalary, allowances: { hra: 0, da: 0, ta: 0, other: 0, ...r.allowances }, deductions: { pf: 0, tax: 0, other: 0, ...r.deductions }, remarks: r.remarks || '' })}>Edit</button>
+                        <button className="edit-only btn btn-ghost btn-sm" onClick={() => window.confirm(`Delete the salary of ${s.name} for ${month}?`) && act(() => teacherAPI.deleteSalary(s.teacherId, r._id))}>Delete</button>
                       </>}
                       <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(teacherAPI.getPayslip(s.teacherId, r._id), `payslip-${s.employeeId}-${month}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> Payslip</button>
                     </div></td>

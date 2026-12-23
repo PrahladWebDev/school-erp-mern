@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../components/common/Icon';
-import { superAdminAPI } from '../../api';
+import { superAdminAPI, media } from '../../api';
 import { PageLoader } from '../../components/common';
 import toast from 'react-hot-toast';
 
@@ -103,7 +103,7 @@ export default function ExploreMapPage() {
             width:44px;height:44px;border-radius:50%;border:3px solid #1e3a5f;
             background:#fff;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.25);
           ">
-            <img src="${school.logo.url}" style="width:100%;height:100%;object-fit:cover;" />
+            <img src="${media(school.logo.url)}" style="width:100%;height:100%;object-fit:cover;" />
           </div>`;
       } else {
         const letter = (school.name || 'S').charAt(0).toUpperCase();
@@ -201,7 +201,7 @@ export default function ExploreMapPage() {
                   }}
                 >
                   {school.logo?.url
-                    ? <img src={school.logo.url} alt="" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--gray-200)', flexShrink: 0 }} />
+                    ? <img src={media(school.logo.url)} alt="" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--gray-200)', flexShrink: 0 }} />
                     : <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#1e3a5f', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.92rem', flexShrink: 0 }}>{school.name?.charAt(0)}</div>
                   }
                   <div style={{ minWidth: 0 }}>

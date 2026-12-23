@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { schoolAPI, authAPI, API_BASE } from '../../api';
+import { schoolAPI, authAPI, API_BASE, media } from '../../api';
 import { Card, PageLoader } from '../../components/common';
 import { Field } from '../../components/common/forms';
 import { nextYear } from '../../utils/helpers';
@@ -86,6 +86,17 @@ export default function SchoolSettingsPage() {
     finally { setChangingPw(false); }
   };
 
+  const uploadLogo = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) return toast.error('The logo must be under 2 MB');
+    const fd = new FormData(); fd.append('logo', file);
+    setSaving(true);
+    try { await schoolAPI.uploadLogo(fd); toast.success('Logo updated'); dispatch(fetchMe()); }
+    catch (err) { toast.error(err.response?.data?.message || 'The logo could not be uploaded'); } finally { setSaving(false); }
+  };
+
   const makeDeviceKey = async () => {
     if (!window.confirm('Create a new machine key? The old key stops working.')) return;
     try { setDeviceKey((await schoolAPI.createDeviceKey()).data.data.key); } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
@@ -107,6 +118,11 @@ export default function SchoolSettingsPage() {
       </div>
 
       <Card title="Basic Information">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 18 }}>
+          {school?.logo?.url ? <img src={media(school.logo.url)} alt="School logo" style={{ width: 64, height: 64, borderRadius: 8, objectFit: 'contain', border: '1px solid var(--gray-200)' }} /> : null}
+          <div><label className="btn btn-outline btn-sm">{school?.logo?.url ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={saving} onChange={uploadLogo} /></label>
+            <div style={{ fontSize: '0.9rem', color: 'var(--gray-500)', marginTop: 4 }}>Printed on receipts, ID cards and report cards</div></div>
+        </div>
         <div className="form-grid">
           {F({ label: 'School Name', k: 'name', col: '1/-1' })}
           {F({ label: 'Short Name', k: 'shortName' })}

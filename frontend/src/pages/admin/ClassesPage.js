@@ -68,11 +68,11 @@ export default function ClassesPage() {
       <div className="page-header">
         <div className="page-header-left"><h1>Classes</h1><p>{classes.length} classes in {year}</p></div>
         <div className="row-actions">
-          <select className="form-select" style={{ width: 150 }} aria-label="Academic year" value={year} onChange={e => setYear(e.target.value)}>
+          <select className="edit-only form-select" style={{ width: 150 }} aria-label="Academic year" value={year} onChange={e => setYear(e.target.value)}>
             {yearList.map(y => <option key={y} value={y}>{y}</option>)}
           </select>
-          <button className="btn btn-outline" disabled={!classes.length} onClick={rollover}>Copy to Another Year</button>
-          <button className="btn btn-primary" onClick={() => setForm({ name: '', sections: 'A', capacity: 50, classTeacher: '', subjects: [blankSubject()] })}>+ Add Class</button>
+          <button className="edit-only btn btn-outline" disabled={!classes.length} onClick={rollover}>Copy to Another Year</button>
+          <button className="edit-only btn btn-primary" onClick={() => setForm({ name: '', sections: 'A', capacity: 50, classTeacher: '', subjects: [blankSubject()] })}>+ Add Class</button>
         </div>
       </div>
 
@@ -90,11 +90,11 @@ export default function ClassesPage() {
             </div>
             <div className="row-actions">
               <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/students?classId=${c._id}`)}>Students</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => setForm({
+              <button className="edit-only btn btn-ghost btn-sm" onClick={() => setForm({
                 _id: c._id, name: c.name, sections: (c.sections || []).join(', '), capacity: c.capacity || 50, classTeacher: c.classTeacher?._id || '',
                 subjects: c.subjects?.length ? c.subjects.map(s => ({ name: s.name, teacherId: s.teacherId || '', maxMarks: s.maxMarks, passMarks: s.passMarks })) : [blankSubject()]
               })}>Edit</button>
-              {!c.studentCount && <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => remove(c)}>Remove</button>}
+              {!c.studentCount && <button className="edit-only btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => remove(c)}>Remove</button>}
             </div>
           </div>
         ))}</div>

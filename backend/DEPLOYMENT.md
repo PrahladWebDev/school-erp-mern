@@ -247,9 +247,9 @@ Log retention:
 | JWT_EXPIRES_IN | No | Token expiry (default: 7d) |
 | JWT_REFRESH_SECRET | Yes | Refresh token secret |
 | JWT_REFRESH_EXPIRES_IN | No | Refresh expiry (default: 30d) |
-| CLOUDINARY_CLOUD_NAME | Yes | Cloudinary cloud name |
-| CLOUDINARY_API_KEY | Yes | Cloudinary API key |
-| CLOUDINARY_API_SECRET | Yes | Cloudinary API secret |
+| CLOUDINARY_CLOUD_NAME | No | Cloudinary cloud name. Without the three Cloudinary values, photos and files are saved in backend/uploads (include it in your server backup) |
+| CLOUDINARY_API_KEY | No | Cloudinary API key |
+| CLOUDINARY_API_SECRET | No | Cloudinary API secret |
 | CLIENT_URL | Yes | Frontend URL for CORS |
 | SUPER_ADMIN_EMAIL | No | Seeder: super admin email |
 | SUPER_ADMIN_PASSWORD | No | Seeder: super admin password |

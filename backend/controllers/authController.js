@@ -1,5 +1,6 @@
 'use strict';
 
+const { deleteFile } = require('../config/cloudinary');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const User = require('../models/global/User');
@@ -273,9 +274,22 @@ const resetPassword = async (req, res, next) => {
 };
 
 // ─── @PUT /api/auth/update-profile ────────────────────────────────────────────
+// Own photo. The old file is removed unless it came with the demo.
+const uploadAvatar = async (req, res, next) => {
+  try {
+    if (!req.file) return next(new AppError('No photo uploaded', 400));
+    const avatar = { url: req.file.path, publicId: req.file.filename };
+    await User.updateOne({ _id: req.user._id }, { avatar });
+    const old = req.user.avatar?.publicId;
+    // A teacher's or student's photo may be the same file, so only own uploads are removed
+    if (old && /avatars\//.test(old)) await deleteFile(old).catch(() => {});
+    res.json({ success: true, message: 'Photo updated', data: { avatar } });
+  } catch (err) { next(err); }
+};
+
 const updateProfile = async (req, res, next) => {
   try {
-    const allowedFields = ['name', 'mobile', 'preferences', 'avatar'];
+    const allowedFields = ['name', 'mobile', 'preferences'];
     const updates = {};
     allowedFields.forEach(f => {
       if (req.body[f] !== undefined) updates[f] = req.body[f];
@@ -293,5 +307,5 @@ const updateProfile = async (req, res, next) => {
 
 module.exports = {
   login, refreshToken, logout, getMe,
-  changePassword, forgotPassword, resetPassword, updateProfile
+  changePassword, forgotPassword, resetPassword, updateProfile, uploadAvatar
 };

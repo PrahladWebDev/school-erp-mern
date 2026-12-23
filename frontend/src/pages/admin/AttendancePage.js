@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Icon, withIcon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { attendanceAPI, classAPI, studentAPI } from '../../api';
-import { PageLoader, Card } from '../../components/common';
+import { PageLoader, Card, Avatar } from '../../components/common';
 import { todayStr } from '../../utils/helpers';
+import { sessionDay } from '../../utils/session';
 import toast from 'react-hot-toast';
 
 const STATUS_OPTS = [
@@ -26,12 +27,13 @@ export default function AttendancePage() {
   const [records, setRecords] = useState({});
   const [markedInfo, setMarkedInfo] = useState(null); // { markedByName, markedByRole, markedAt }
   const [form, setForm] = useState({
-    classId: '', section: '', date: todayStr()
+    classId: '', section: '', date: sessionDay(school)
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [alreadyMarked, setAlreadyMarked] = useState(false);
   const [holiday, setHoliday] = useState(null);
+  const [notMarked, setNotMarked] = useState(false);
 
   useEffect(() => {
     classAPI.getAll({ academicYear: school?.currentAcademicYear })
@@ -53,7 +55,9 @@ export default function AttendancePage() {
       ]);
 
       const stuList = stuRes.data.data.students || [];
-      setStudents(stuList);
+      const missed = school?.oldSession && !attRes.data.data.attendance?.length; // never guess an old day
+      setNotMarked(missed);
+      setStudents(missed ? [] : stuList);
 
       const { attendance = [], holiday: holidayName, onLeave = [] } = attRes.data.data;
       setHoliday(holidayName);
@@ -121,7 +125,7 @@ export default function AttendancePage() {
     <div>
       <div className="page-header">
         <div className="page-header-left">
-          <h1>Mark Attendance</h1>
+          <h1>{school?.oldSession ? 'Attendance' : 'Mark Attendance'}</h1>
           <p style={{ color: 'var(--gray-400)', fontSize: '0.97rem' }}>Daily student attendance management</p>
         </div>
       </div>
@@ -159,17 +163,17 @@ export default function AttendancePage() {
         <Card>
           <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray-400)' }}>
             <div style={{ fontSize: '3rem', marginBottom: 12 }}><Icon e="👨‍🎓" size={16} /></div>
-            <p>Select a class to load students and mark attendance</p>
+            <p>{form.classId && notMarked ? 'Attendance was not marked on this day.' : school?.oldSession ? 'Select a class to see its attendance' : 'Select a class to load students and mark attendance'}</p>
           </div>
         </Card>
       ) : (
         <Card
           title={`${students.length} Students — ${new Date(form.date).toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long' })}`}
           action={
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button className="btn btn-ghost btn-sm" onClick={() => markAll('present')}><Icon e="✓" size={16} /> All Present</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => markAll('absent')}><Icon e="✗" size={16} /> All Absent</button>
-              <button className={`btn btn-sm ${alreadyMarked ? 'btn-outline' : 'btn-primary'}`}
+            <div className="row-actions">
+              <button className="edit-only btn btn-ghost btn-sm" onClick={() => markAll('present')}><Icon e="✓" size={16} /> All Present</button>
+              <button className="edit-only btn btn-ghost btn-sm" onClick={() => markAll('absent')}><Icon e="✗" size={16} /> All Absent</button>
+              <button className={`edit-only btn btn-sm ${alreadyMarked ? 'btn-outline' : 'btn-primary'}`}
                 onClick={handleSubmit} disabled={saving}>
                 {saving ? 'Saving...' : alreadyMarked ? 'Update Attendance' : 'Save Attendance'}
               </button>
@@ -181,7 +185,7 @@ export default function AttendancePage() {
             <div style={{
               background: 'var(--warning-bg)', border: '1px solid #fde68a', borderRadius: 8,
               padding: '10px 14px', marginBottom: 16, fontSize: '0.97rem', color: '#92400e',
-              display: 'flex', alignItems: 'center', gap: 8
+              display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'
             }}>
               <span><Icon e="⚠️" size={16} /> Already marked</span>
               {markedInfo.markedByRole && (
@@ -200,7 +204,7 @@ export default function AttendancePage() {
                   · {new Date(markedInfo.markedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               )}
-              <span style={{ marginLeft: 4 }}>You can update below.</span>
+              <span className="edit-only" style={{ marginLeft: 4 }}>You can update below.</span>
             </div>
           )}
 
@@ -221,24 +225,25 @@ export default function AttendancePage() {
               const opt = STATUS_OPTS.find(o => o.value === cur);
               return (
                 <div key={s._id} style={{
-                  display: 'flex', alignItems: 'center', gap: 12,
+                  display: 'flex', alignItems: 'center', gap: '6px 12px', flexWrap: 'wrap',
                   padding: '10px 12px', borderRadius: 8,
                   background: opt?.bg || '#f9fafb',
                   border: `1px solid ${opt?.color || 'var(--gray-200)'}33`,
                   transition: 'background 0.15s',
                 }}>
                   <span style={{ color: 'var(--gray-400)', fontSize: '0.92rem', width: 24, textAlign: 'center', flexShrink: 0 }}>{idx + 1}</span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <Avatar src={s.photo?.url} name={`${s.firstName} ${s.lastName || ''}`} size="sm" />
+                  <div style={{ flex: '1 1 150px', minWidth: 0 }}>
                     <div style={{ fontWeight: 500, fontSize: '1rem' }}>{s.firstName} {s.lastName || ''}</div>
                     <div style={{ fontSize: '0.85rem', color: 'var(--gray-400)' }}>
                       Roll: {s.rollNumber || '—'} &nbsp;|&nbsp; {s.admissionNumber}
                       {s.section && <span> &nbsp;|&nbsp; Sec {s.section}</span>}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginLeft: 'auto' }}>
                     {STATUS_OPTS.map(opt => (
                       <button key={opt.value}
-                        onClick={() => setRecords(r => ({ ...r, [s._id]: opt.value }))}
+                        disabled={!!school?.oldSession} onClick={() => setRecords(r => ({ ...r, [s._id]: opt.value }))}
                         title={opt.value}
                         style={{
                           width: 36, height: 36, borderRadius: 8, border: '2px solid',
@@ -261,7 +266,7 @@ export default function AttendancePage() {
               onClick={() => { setStudents([]); setRecords({}); setForm(f => ({ ...f, classId: '' })); }}>
               Clear
             </button>
-            <button className="btn btn-primary" onClick={handleSubmit} disabled={saving}>
+            <button className="edit-only btn btn-primary" onClick={handleSubmit} disabled={saving}>
               {withIcon(saving ? 'Saving...' : alreadyMarked ? '✓ Update Attendance' : '✓ Save Attendance')}
             </button>
           </div>

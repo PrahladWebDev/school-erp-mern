@@ -66,7 +66,7 @@ app.use(cors({
   origin: process.env.CLIENT_URL || '*',
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-school-id', 'x-tenant-id']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-school-id', 'x-tenant-id', 'x-session']
 }));
 
 // Rate limiting. Logged-in users are counted per account, because a whole school
@@ -85,6 +85,7 @@ const limiter = rateLimit({
   legacyHeaders: false
 });
 
+app.use('/api/media', require('./utils/media').router); // pictures do not count as requests
 app.use('/api/', limiter);
 
 // ─── Body Parsing ──────────────────────────────────────────────────────────────

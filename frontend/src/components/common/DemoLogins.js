@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { publicAPI } from '../../api';
+import { publicAPI, media } from '../../api';
 import { Icon } from './Icon';
 import { ROLE_LABELS } from '../../utils/roles';
 
@@ -55,7 +55,7 @@ export default function DemoLogins({ onPick, disabled }) {
       <div className="demo-list">
         {list.slice(0, shown).map(l => (
           <button type="button" key={l.email} className="demo-row" disabled={disabled} onClick={() => onPick(l)}>
-            <span className="demo-icon"><Icon e={ICONS[l.role]} size={19} /></span>
+            {l.photo ? <img className="demo-icon" src={media(l.photo)} alt="" loading="lazy" /> : <span className="demo-icon"><Icon e={ICONS[l.role]} size={19} /></span>}
             <span className="demo-text">
               <strong translate="no">{l.name}</strong>
               <small translate="no">{l.email}</small>

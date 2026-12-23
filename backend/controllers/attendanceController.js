@@ -1,5 +1,6 @@
 'use strict';
 
+const { asOfYear } = require('../utils/session');
 const mongoose = require('mongoose');
 const { markByCode } = require('../services/scanService');
 const AppError = require('../utils/AppError');
@@ -145,6 +146,16 @@ const buildMonthly = async (tenantDb, { classId, section, month }) => {
   ]);
 
   const rows = new Map(students.map(s => [String(s._id), { student: s, records: {} }]));
+  // Students who were marked that month but have since left or moved up
+  const gone = {};
+  registers.forEach(a => a.records.forEach(r => { if (!rows.has(String(r.studentId))) gone[r.studentId] = a.section; }));
+  const cls = Object.keys(gone).length && await tenantDb.Class.findById(classId).lean();
+  if (cls) {
+    (await Student.find({ _id: { $in: Object.keys(gone) } }).select('firstName lastName admissionNumber rollNumber section class academicYear promotionHistory').lean()).forEach(s => {
+      const { promotionHistory, ...then } = asOfYear(s, cls.academicYear);
+      rows.set(String(s._id), { student: { ...then, section: gone[s._id] }, records: {} });
+    });
+  }
   const dates = [...new Set(registers.map(a => dayString(a.date)))];
   registers.forEach(a => a.records.forEach(r => {
     const row = rows.get(String(r.studentId));

@@ -5,7 +5,8 @@ const { notify, resolveClassRecipients } = require('../services/notificationServ
 const { refreshOverdue } = require('../services/feeService');
 const { ownStudentIds, assertStudentAccess, isAdmin, isStaff, OFFICE_ROLES } = require('../utils/access');
 const { searchRegex, pick, paginate, pageInfo, round2, fullName } = require('../utils/helpers');
-const { dayKey, todayKey, addDays, fmtDay, monthRange, istMomentRange, dayString } = require('../utils/dates');
+const { dayKey, todayKey, addDays, fmtDay, monthRange, istMomentRange, dayString, sessionRange } = require('../utils/dates');
+const { membersOf, sessionSummary, listSessions } = require('../utils/session');
 
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -284,6 +285,8 @@ const leaveController = {
       if (applicantType) filter.applicantType = applicantType;
       if (status) filter.status = status;
       if (applicantId) filter.applicantId = applicantId;
+      const range = req.oldSession && sessionRange(req.oldSession, req.school.academicStartMonth);
+      if (range) filter.fromDate = { $gte: range.start, $lt: range.end };
 
       const ids = await ownStudentIds(req);
       if (ids) {
@@ -399,6 +402,10 @@ const classController = {
     }
   },
 
+  sessions: async (req, res, next) => {
+    try { res.json({ success: true, data: await listSessions(req) }); } catch (err) { next(err); }
+  },
+
   // Copy every class to a new session, keeping sections, subjects and teachers
   rollover: async (req, res, next) => {
     try {
@@ -432,7 +439,8 @@ const classController = {
       // Add student count
       const classesWithCount = await Promise.all(
         classes.map(async (c) => {
-          const studentCount = await Student.countDocuments({ class: c._id, status: 'active' });
+          const old = c.academicYear < (req.school.realAcademicYear || req.school.currentAcademicYear);
+          const studentCount = await Student.countDocuments(old ? membersOf(c.academicYear, { classId: c._id }) : { class: c._id, status: 'active' });
           return { ...c, studentCount };
         })
       );
@@ -598,13 +606,23 @@ const timetableController = {
     } catch (err) { next(err); }
   },
 
+  // Admin: every table of the session at once, for the class view, the teacher
+  // view and the free periods
+  overview: async (req, res, next) => {
+    try {
+      const { Timetable } = req.tenantDb;
+      const rows = await Timetable.find({ academicYear: req.school.currentAcademicYear, isActive: true }).populate('classId', 'name isActive').lean();
+      res.json({ success: true, data: { tables: rows.filter(t => t.classId?.isActive !== false && t.classId) } });
+    } catch (err) { next(err); }
+  },
+
   getByClass: async (req, res, next) => {
     try {
       const { Timetable, Teacher } = req.tenantDb;
       const { classId, section, academicYear } = req.query;
       const filter = {};
       if (classId) filter.classId = classId;
-      if (section) filter.section = section.toUpperCase();
+      filter.section = section ? section.toUpperCase() : { $in: [null, ''] }; // no section → the whole-class table only
       if (academicYear) filter.academicYear = academicYear;
 
       const timetable = await Timetable.findOne(filter).lean();
@@ -685,7 +703,8 @@ const accountingController = {
   getAllExpenses: async (req, res, next) => {
     try {
       const { Expense } = req.tenantDb;
-      const { month, category, academicYear } = req.query;
+      const { month, category } = req.query;
+      const academicYear = req.query.academicYear || (!month && req.oldSession);
       const { page, limit, skip } = paginate(req.query);
       const filter = { ...(month && { month }), ...(category && { category }), ...(academicYear && { academicYear }) };
       const [expenses, total, sum] = await Promise.all([
@@ -701,7 +720,8 @@ const accountingController = {
   getFinancialSummary: async (req, res, next) => {
     try {
       const { Expense, FeePayment } = req.tenantDb;
-      const { academicYear, month } = req.query;
+      const { month } = req.query;
+      const academicYear = req.query.academicYear || (!month && req.oldSession);
       const range = month && monthRange(month);
       if (month && !range) return next(new AppError('Month must look like 2026-12', 400));
       const expFilter = { ...(academicYear && { academicYear }), ...(month && { month }) };
@@ -719,7 +739,7 @@ const accountingController = {
           { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$paymentHistory.paymentDate', timezone: 'Asia/Kolkata' } }, totalIncome: { $sum: '$paymentHistory.amount' } } },
           { $sort: { _id: 1 } }
         ]),
-        FeePayment.aggregate([{ $match: feeFilter }, { $group: { _id: null, due: { $sum: '$dueAmount' } } }])
+        FeePayment.aggregate([{ $match: { ...feeFilter, ...(req.oldSession && { academicYear: req.oldSession }) } }, { $group: { _id: null, due: { $sum: '$dueAmount' } } }])
       ]);
 
       const totalExpense = round2(expenseByMonth.reduce((s, e) => s + e.totalExpense, 0));
@@ -745,6 +765,7 @@ const dashboardController = {
       const { Student, Teacher, Attendance, FeePayment, NoticeBoard, Leave, Class, Enquiry, CalendarEvent, BookIssue } = req.tenantDb;
       const today = todayKey();
       const academicYear = req.school.currentAcademicYear;
+      if (req.oldSession) return res.json({ success: true, data: { session: await sessionSummary(req) } });
       await refreshOverdue(FeePayment);
 
       const [

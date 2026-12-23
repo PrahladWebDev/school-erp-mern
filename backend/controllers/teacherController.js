@@ -270,6 +270,7 @@ const uploadTeacherPhoto = async (req, res, next) => {
       req.params.id, { 'photo.url': req.file.path, 'photo.publicId': req.file.filename }, { new: true }
     );
     if (!teacher) return next(new AppError('Teacher not found', 404));
+    if (teacher.userId) await User.updateOne({ _id: teacher.userId }, { avatar: { url: req.file.path, publicId: req.file.filename } });
     res.json({ success: true, message: 'Photo uploaded', data: { photoUrl: req.file.path } });
   } catch (err) { next(err); }
 };

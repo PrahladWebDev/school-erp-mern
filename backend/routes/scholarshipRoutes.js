@@ -14,7 +14,7 @@ router.get('/', async (req, res, next) => {
     const { Scholarship } = req.tenantDb;
     const { academicYear, isActive } = req.query;
     const filter = {};
-    if (academicYear) filter.academicYear = academicYear;
+    if (academicYear || req.oldSession) filter.academicYear = req.oldSession || academicYear;
     if (isActive !== undefined) filter.isActive = isActive === 'true';
     const scholarships = await Scholarship.find(filter).sort({ createdAt: -1 }).lean();
     // Families see only their own applications
@@ -33,6 +33,16 @@ router.post('/', restrictTo('super_admin', 'school_admin'), async (req, res, nex
       ...body, academicYear: req.body.academicYear || req.school.currentAcademicYear, createdBy: req.user._id
     });
     res.status(201).json({ success: true, message: 'Scholarship created', data: { scholarship } });
+  } catch (err) { next(err); }
+});
+
+router.put('/:id', restrictTo('super_admin', 'school_admin'), async (req, res, next) => {
+  try {
+    const body = pick(req.body, ['name', 'description', 'type', 'criteria', 'amount', 'applicationDeadline', 'isActive']);
+    if (body.applicationDeadline === '') body.applicationDeadline = null;
+    const scholarship = await req.tenantDb.Scholarship.findByIdAndUpdate(req.params.id, { $set: body }, { new: true, runValidators: true });
+    if (!scholarship) return next(new AppError('Scholarship not found', 404));
+    res.json({ success: true, message: 'Scholarship updated', data: { scholarship } });
   } catch (err) { next(err); }
 });
 

@@ -3,6 +3,10 @@
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
+const { hasCloudinary, localStorage, isLocal, removeLocal } = require('../utils/media');
+
+// Without a Cloudinary account, uploads are saved on this server instead
+const store = (folder, options) => (hasCloudinary ? new CloudinaryStorage(options) : localStorage(folder));
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -11,7 +15,7 @@ cloudinary.config({
 });
 
 // ─── Student Photo Storage ─────────────────────────────────────────────────────
-const studentPhotoStorage = new CloudinaryStorage({
+const studentPhotoStorage = store('students', {
   cloudinary,
   params: async (req, file) => ({
     folder: `school_erp/${req.schoolId}/students`,
@@ -22,7 +26,7 @@ const studentPhotoStorage = new CloudinaryStorage({
 });
 
 // ─── Teacher Photo Storage ─────────────────────────────────────────────────────
-const teacherPhotoStorage = new CloudinaryStorage({
+const teacherPhotoStorage = store('teachers', {
   cloudinary,
   params: async (req, file) => ({
     folder: `school_erp/${req.schoolId}/teachers`,
@@ -33,18 +37,18 @@ const teacherPhotoStorage = new CloudinaryStorage({
 });
 
 // ─── School Logo Storage ───────────────────────────────────────────────────────
-const schoolLogoStorage = new CloudinaryStorage({
+const schoolLogoStorage = store('logos', {
   cloudinary,
   params: async (req, file) => ({
     folder: 'school_erp/logos',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'svg'],
+    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
     transformation: [{ width: 200, height: 200, crop: 'pad', background: 'white' }],
     public_id: `logo_${req.params.schoolId || Date.now()}`
   })
 });
 
 // ─── Document Storage ──────────────────────────────────────────────────────────
-const documentStorage = new CloudinaryStorage({
+const documentStorage = store('documents', {
   cloudinary,
   params: async (req, file) => ({
     folder: `school_erp/${req.schoolId}/documents`,
@@ -55,7 +59,7 @@ const documentStorage = new CloudinaryStorage({
 });
 
 // ─── Homework Attachment Storage ───────────────────────────────────────────────
-const homeworkStorage = new CloudinaryStorage({
+const homeworkStorage = store('homework', {
   cloudinary,
   params: async (req, file) => ({
     folder: `school_erp/${req.schoolId}/homework`,
@@ -89,8 +93,8 @@ const uploadTeacherPhoto = multer({
 
 const uploadSchoolLogo = multer({
   storage: schoolLogoStorage,
-  limits: { fileSize: 1 * 1024 * 1024 },
-  fileFilter: fileFilter(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'])
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: fileFilter(['image/jpeg', 'image/png', 'image/webp'])
 });
 
 const uploadDocument = multer({
@@ -109,8 +113,22 @@ const uploadHomework = multer({
   ])
 });
 
-// ─── Delete file from Cloudinary ───────────────────────────────────────────────
+// Photo of a login (profile page)
+const uploadAvatar = multer({
+  storage: store('avatars', {
+    cloudinary,
+    params: async (req) => ({
+      folder: 'school_erp/avatars', allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+      transformation: [{ width: 300, height: 300, crop: 'fill', gravity: 'face' }], public_id: `user_${req.user._id}_${Date.now()}`
+    })
+  }),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: fileFilter(['image/jpeg', 'image/png', 'image/webp'])
+});
+
+// ─── Delete a file ─────────────────────────────────────────────────────────────
 const deleteFile = async (publicId, resourceType = 'image') => {
+  if (isLocal(publicId)) return removeLocal(publicId);
   try {
     const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
     return result;
@@ -127,5 +145,6 @@ module.exports = {
   uploadSchoolLogo,
   uploadDocument,
   uploadHomework,
+  uploadAvatar,
   deleteFile
 };

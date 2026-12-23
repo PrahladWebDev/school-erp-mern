@@ -12,6 +12,7 @@ const { assertStudentAccess, isAdmin } = require('../utils/access');
 const { nextSeq } = require('../utils/counter');
 const { dayKey, todayKey } = require('../utils/dates');
 const { logger } = require('../utils/logger');
+const { membersOf, asOfYear } = require('../utils/session');
 
 // Update cached counts on the School document
 const syncSchoolStats = async (schoolId, tenantDb) => {
@@ -194,10 +195,14 @@ const getAllStudents = async (req, res, next) => {
     const { page, limit, skip } = paginate(req.query);
 
     const filter = {};
-    if (status && status !== 'all') filter.status = status;
-    if (classId) filter.class = classId;
-    if (section) filter.section = section.toUpperCase();
-    if (academicYear) filter.academicYear = academicYear;
+    const old = req.oldSession;
+    if (old) Object.assign(filter, membersOf(old, { classId, section })); // whoever studied that year, wherever they are now
+    else {
+      if (status && status !== 'all') filter.status = status;
+      if (classId) filter.class = classId;
+      if (section) filter.section = section.toUpperCase();
+      if (academicYear) filter.academicYear = academicYear;
+    }
     if (gender) filter.gender = gender;
     if (category) filter.category = category;
     if (bloodGroup) filter.bloodGroup = bloodGroup;
@@ -227,7 +232,7 @@ const getAllStudents = async (req, res, next) => {
 
     res.json({
       success: true,
-      data: { students: students.map(s => forViewer(req, s)), pagination: pageInfo(total, page, limit) }
+      data: { students: students.map(s => forViewer(req, old ? asOfYear(s, old) : s)), pagination: pageInfo(total, page, limit) }
     });
   } catch (err) { next(err); }
 };
@@ -346,7 +351,7 @@ const promoteMany = async (req, studentIds, { newClassId, newSection, newAcademi
     if (nextRoll[section] === undefined) nextRoll[section] = await Student.nextRollNumber(newClassId, section, newAcademicYear);
 
     s.promotionHistory.push({
-      fromClass: s.class?._id, fromClassName: s.class?.name, fromSection: s.section, fromAcademicYear: s.academicYear,
+      fromClass: s.class?._id, fromClassName: s.class?.name, fromSection: s.section, fromRollNumber: s.rollNumber, fromAcademicYear: s.academicYear,
       toClass: newClassId, toClassName: newClass.name, toSection: section, toAcademicYear: newAcademicYear,
       promotedBy: req.user._id
     });
@@ -437,6 +442,7 @@ const uploadPhoto = async (req, res, next) => {
       { new: true }
     );
     if (!student) return next(new AppError('Student not found', 404));
+    if (student.userId) await User.updateOne({ _id: student.userId }, { avatar: { url: req.file.path, publicId: req.file.filename } }); // same face on the login
     res.json({ success: true, message: 'Photo uploaded', data: { photoUrl: req.file.path } });
   } catch (err) { next(err); }
 };
@@ -475,6 +481,14 @@ const deleteDocument = async (req, res, next) => {
 const getStudentStats = async (req, res, next) => {
   try {
     const { Student } = req.tenantDb;
+    if (req.oldSession) {
+      const list = (await Student.find(membersOf(req.oldSession)).select('gender category class section academicYear promotionHistory').populate('class', 'name numericName').lean()).map(s => asOfYear(s, req.oldSession));
+      const group = (of) => Object.entries(list.reduce((g, s) => { const k = of(s); g[k] = (g[k] || 0) + 1; return g; }, {})).map(([_id, count]) => ({ _id, count }));
+      return res.json({ success: true, data: {
+        total: list.length, active: list.length, inactive: 0, genderDist: group(s => s.gender),
+        classDist: group(s => s.class?.name).sort((a, b) => a._id.localeCompare(b._id, 'en', { numeric: true })), categoryDist: group(s => s.category)
+      } });
+    }
     const filter = req.query.academicYear ? { academicYear: req.query.academicYear } : {};
     const active = { ...filter, status: 'active' };
 

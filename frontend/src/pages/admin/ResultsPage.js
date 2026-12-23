@@ -64,7 +64,7 @@ export default function ResultsPage() {
         <div className="page-header-left"><h1>Exam Results</h1><p>Session {year}</p></div>
         {exam && results.length > 0 && <div className="row-actions">
           <button className="btn btn-outline" onClick={exportCsv}><Icon e="⬇" size={16} /> CSV</button>
-          {isAdmin && <button className={`btn ${exam.isResultPublished ? 'btn-ghost' : 'btn-primary'}`} onClick={publish}>{exam.isResultPublished ? 'Unpublish' : 'Publish Results'}</button>}
+          {isAdmin && <button className={`edit-only btn ${exam.isResultPublished ? 'btn-ghost' : 'btn-primary'}`} onClick={publish}>{exam.isResultPublished ? 'Unpublish' : 'Publish Results'}</button>}
         </div>}
       </div>
       <Card><div className="form-grid">

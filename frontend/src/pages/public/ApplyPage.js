@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { publicAPI } from '../../api';
+import { publicAPI, media } from '../../api';
 import { PageLoader } from '../../components/common';
 import { Field } from '../../components/common/forms';
 import { errMsg, todayStr } from '../../utils/helpers';
@@ -35,7 +35,7 @@ export default function ApplyPage() {
       <div className="card" style={{ maxWidth: 720, margin: '0 auto', padding: 28 }}>
         {!school ? <p style={{ margin: 0 }}>This admission link is not valid. Please check it with the school.</p> : <>
           <div style={{ textAlign: 'center', marginBottom: 24 }}>
-            {school.logo?.url && <img src={school.logo.url} alt="" style={{ height: 64, marginBottom: 8 }} />}
+            {school.logo?.url && <img src={media(school.logo.url)} alt="" style={{ height: 64, marginBottom: 8 }} />}
             <h1 style={{ fontSize: '1.5rem' }}>{school.name}</h1>
             <p style={{ color: 'var(--gray-500)', fontSize: '0.97rem' }}>{['line1', 'village', 'district', 'state', 'pincode'].map(k => school.address?.[k]).filter(Boolean).join(', ')}{school.phone && <><br />Phone: {school.phone}</>}</p>
           </div>

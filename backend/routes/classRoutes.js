@@ -7,6 +7,7 @@ const { protect, restrictTo, schoolBoundary } = require('../middleware/authMiddl
 router.use(protect, schoolBoundary);
 
 router.get('/', ctrl.getAll);
+router.get('/sessions', restrictTo('super_admin', 'school_admin'), ctrl.sessions);
 router.post('/', restrictTo('super_admin', 'school_admin'), ctrl.create);
 router.post('/rollover', restrictTo('super_admin', 'school_admin'), ctrl.rollover);
 router.get('/:id', ctrl.getById);

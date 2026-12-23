@@ -123,10 +123,10 @@ export default function LeavesPage() {
                       </td>}
                       {tab === 'pending' && (
                         <td><div className="row-actions">
-                          <button className="btn btn-primary btn-sm" onClick={() => handleApprove(lv._id)}>
+                          <button className="edit-only btn btn-primary btn-sm" onClick={() => handleApprove(lv._id)}>
                             <Icon e="✅" size={16} /> Approve
                           </button>
-                          <button className="btn btn-danger btn-sm" onClick={() => { setRejectModal(lv._id); setRejectReason(''); }}>
+                          <button className="edit-only btn btn-danger btn-sm" onClick={() => { setRejectModal(lv._id); setRejectReason(''); }}>
                             <Icon e="❌" size={16} /> Reject
                           </button>
                         </div></td>

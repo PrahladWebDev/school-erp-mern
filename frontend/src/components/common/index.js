@@ -1,4 +1,5 @@
 import React from 'react';
+import { media } from '../../api';
 import { Icon, withIcon } from './Icon';
 
 // ─── Stat Card ─────────────────────────────────────────────────────────────────
@@ -136,7 +137,7 @@ export function ConfirmDialog({ isOpen, onClose, onConfirm, title, message, conf
 // ─── Avatar ────────────────────────────────────────────────────────────────────
 export function Avatar({ src, name, size = 'md' }) {
   const initials = name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?';
-  if (src) return <img src={src} alt={name} className={`avatar avatar-${size}`} />;
+  if (src) return <img src={media(src)} alt={name || ''} loading="lazy" className={`avatar avatar-${size}`} />;
   return (
     <div className={`avatar avatar-${size}`} style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
       {initials}

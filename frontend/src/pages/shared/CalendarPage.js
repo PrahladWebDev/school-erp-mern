@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { sessionDay } from '../../utils/session';
 import toast from 'react-hot-toast';
 import { calendarAPI } from '../../api';
 import { Card, Modal } from '../../components/common';
@@ -12,9 +13,9 @@ const pad = (n) => String(n).padStart(2, '0');
 
 // School calendar: the admin edits, everyone else views
 export default function CalendarPage() {
-  const { user } = useSelector(s => s.auth);
-  const isAdmin = user?.role === 'school_admin';
-  const [month, setMonth] = useState(() => todayStr().slice(0, 7));
+  const { user, school } = useSelector(s => s.auth);
+  const isAdmin = user?.role === 'school_admin' && !school?.oldSession;
+  const [month, setMonth] = useState(() => sessionDay(school).slice(0, 7));
   const [events, setEvents] = useState([]);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -51,11 +52,11 @@ export default function CalendarPage() {
     <div>
       <div className="page-header">
         <div className="page-header-left"><h1>School Calendar</h1>{isAdmin && <p>Attendance cannot be marked on a holiday</p>}</div>
-        {isAdmin && <button className="btn btn-primary" onClick={() => setForm({ title: '', type: 'holiday', startDate: todayStr(), endDate: '', description: '', notifyAll: false })}>+ Add</button>}
+        {isAdmin && <button className="edit-only btn btn-primary" onClick={() => setForm({ title: '', type: 'holiday', startDate: todayStr(), endDate: '', description: '', notifyAll: false })}>+ Add</button>}
       </div>
       <Card title={new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })} action={
         <div className="row-actions"><button className="btn btn-ghost btn-sm" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setMonth(todayStr().slice(0, 7))}>Today</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setMonth(sessionDay(school).slice(0, 7))}>{school?.oldSession ? 'Session end' : 'Today'}</button>
           <button className="btn btn-ghost btn-sm" aria-label="Next month" onClick={() => move(1)}>›</button></div>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} style={{ textAlign: 'center', fontSize: '0.88rem', fontWeight: 600, color: 'var(--gray-500)' }}>{d}</div>)}
@@ -74,7 +75,7 @@ export default function CalendarPage() {
           <div key={e._id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
             <div><strong translate="no">{e.title}</strong> <span className={`badge badge-${COLOR[e.type]}`}>{e.type}</span>
               <div style={{ fontSize: '0.92rem', color: 'var(--gray-500)' }}>{fmtDate(e.startDate)}{dateInput(e.endDate) !== dateInput(e.startDate) && ` to ${fmtDate(e.endDate)}`}{e.description && ` · ${e.description}`}</div></div>
-            {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => edit(e)}>Edit</button>}
+            {isAdmin && <button className="edit-only btn btn-ghost btn-sm" onClick={() => edit(e)}>Edit</button>}
           </div>
         ))}
       </Card>

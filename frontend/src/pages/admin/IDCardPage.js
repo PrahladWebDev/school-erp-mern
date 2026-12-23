@@ -3,7 +3,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchClasses } from '../../store/slices/classSlice';
 import { fetchStudents } from '../../store/slices/studentSlice';
-import { reportAPI } from '../../api';
+import { reportAPI, media } from '../../api';
 import toast from 'react-hot-toast';
 
 export default function IDCardPage() {
@@ -225,7 +225,7 @@ export default function IDCardPage() {
                           background: '#e8f0fe', border: '1.5px solid #c7d7fd', display: 'flex', alignItems: 'center', justifyContent: 'center'
                         }}>
                           {s.photo?.url
-                            ? <img src={s.photo.url} alt={fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ? <img src={media(s.photo.url)} alt={fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             : <span style={{ fontSize: 16 }}><Icon e="👤" size={16} /></span>
                           }
                         </div>
@@ -277,7 +277,7 @@ export default function IDCardPage() {
               <div style={{ background: '#1a56db', padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ width: 24, height: 24, borderRadius: 4, background: 'rgba(255,255,255,.2)', display:'flex', alignItems:'center', justifyContent:'center', fontSize: 14 }}>
                   {school?.logo?.url
-                    ? <img src={school.logo.url} alt="" style={{ width: 20, height: 20, objectFit: 'contain', borderRadius: 3 }} />
+                    ? <img src={media(school.logo.url)} alt="" style={{ width: 20, height: 20, objectFit: 'contain', borderRadius: 3 }} />
                     : '🏫'}
                 </div>
                 <div>

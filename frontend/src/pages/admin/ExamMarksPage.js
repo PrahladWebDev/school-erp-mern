@@ -10,7 +10,7 @@ import { errMsg, nameOf } from '../../utils/helpers';
 export default function ExamMarksPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useSelector(s => s.auth);
+  const { user, school } = useSelector(s => s.auth);
   const [sheet, setSheet] = useState(null);
   const [marks, setMarks] = useState({}); // studentId → { subject: { value, absent } }
   const [dirty, setDirty] = useState(new Set());
@@ -40,7 +40,7 @@ export default function ExamMarksPage() {
   if (!sheet) return <PageLoader />;
   const { exam, students, editableSubjects } = sheet;
   const locked = exam.isResultPublished && user?.role === 'teacher';
-  const canEdit = (sub) => !locked && editableSubjects.includes(sub);
+  const canEdit = (sub) => !locked && !school?.oldSession && editableSubjects.includes(sub);
   const isBad = (sub, m) => m.value !== '' && (Number(m.value) < 0 || Number(m.value) > sub.maxMarks);
   const set = (sid, sub, patch) => {
     setMarks(all => ({ ...all, [sid]: { ...all[sid], [sub]: { ...all[sid][sub], ...patch } } }));
@@ -76,13 +76,13 @@ export default function ExamMarksPage() {
         <div className="page-header-left"><h1>{exam.name}</h1><p>{exam.classId?.name} · {students.length} students · {blanks ? `${blanks} marks still blank` : 'all marks entered'}</p></div>
         <div className="row-actions">
           <button className="btn btn-ghost" onClick={back}>← Back</button>
-          <button className="btn btn-primary" onClick={save} disabled={saving || !dirty.size}>{saving ? 'Saving...' : dirty.size ? `Save Marks (${dirty.size} changed)` : 'Saved'}</button>
+          <button className="edit-only btn btn-primary" onClick={save} disabled={saving || !dirty.size}>{saving ? 'Saving...' : dirty.size ? `Save Marks (${dirty.size} changed)` : 'Saved'}</button>
         </div>
       </div>
 
       {locked && <div className="note note-info">Results are published, so only the admin can change marks now.</div>}
       {!editableSubjects.length && <div className="note note-warning">You are not set as class teacher or subject teacher for this class. Ask the admin to add you on the Classes page.</div>}
-      {exam.isResultPublished && !locked && <div className="note note-warning">These results are published. Students and parents see any change at once.</div>}
+      {exam.isResultPublished && !locked && !school?.oldSession && <div className="note note-warning">These results are published. Students and parents see any change at once.</div>}
 
       <Card>
         {!students.length ? <p style={{ textAlign: 'center', padding: 32, color: 'var(--gray-500)' }}>No active students in this class for {exam.academicYear}.</p> : (

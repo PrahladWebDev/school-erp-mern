@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Icon, withIcon } from '../../components/common/Icon';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { studentAPI, classAPI, enquiryAPI } from '../../api';
+import { studentAPI, classAPI, enquiryAPI, media } from '../../api';
 import { Card, PageLoader } from '../../components/common';
 import { CredentialsModal } from '../../components/common/forms';
 import { todayStr, dateInput, errMsg } from '../../utils/helpers';
@@ -151,7 +151,7 @@ export default function AddStudentPage() {
                   overflow:'hidden', flexShrink:0
                 }}>
                 {photoPreview
-                  ? <img src={photoPreview} alt="Preview" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                  ? <img src={media(photoPreview)} alt="Preview" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
                   : <span style={{ fontSize:32 }}><Icon e="📷" size={16} /></span>}
               </div>
               <div>

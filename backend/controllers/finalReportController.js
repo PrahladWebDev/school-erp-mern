@@ -19,7 +19,7 @@ const getClass = async (req, classId) => {
   if (!cls) throw new AppError('Class not found', 404);
   return cls;
 };
-const canGrade = (req, cls) => isAdmin(req.user) || (!!cls.classTeacher && String(cls.classTeacher) === String(req.user.profileId));
+const canGrade = (req, cls) => !req.oldSession && (isAdmin(req.user) || (!!cls.classTeacher && String(cls.classTeacher) === String(req.user.profileId)));
 
 /**
  * Every subject: each exam's percentage × its weight, divided by the weights of

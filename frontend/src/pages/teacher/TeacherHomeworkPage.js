@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { homeworkAPI, classAPI } from '../../api';
 import { Card, PageLoader, EmptyState, Modal } from '../../components/common';
-import { todayStr, fmtDate } from '../../utils/helpers';
+import { todayStr, fmtDate, dateInput } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function TeacherHomeworkPage() {
@@ -28,9 +28,19 @@ export default function TeacherHomeworkPage() {
     classAPI.getAll({}).then(r => setClasses(r.data.data.classes || []));
   }, [school]);
 
+  const blank = { classId: '', section: '', subject: '', title: '', description: '', dueDate: '' };
+  const openNew = () => { setForm(blank); setModal(true); };
+  const openEdit = (hw) => { setForm({ _id: hw._id, classId: hw.classId?._id || '', section: hw.section || '', subject: hw.subject, title: hw.title, description: hw.description || '', dueDate: dateInput(hw.dueDate) }); setModal(true); };
+
   const handleCreate = async () => {
     if (!form.classId || !form.subject || !form.title || !form.dueDate) return toast.error('Fill all required fields');
     setSaving(true);
+    if (form._id) {
+      const { _id, classId, ...body } = form;
+      try { await homeworkAPI.update(_id, body); toast.success('Homework updated'); setModal(false); load(); }
+      catch (err) { toast.error(err.response?.data?.message || 'Failed'); } finally { setSaving(false); }
+      return;
+    }
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => v && fd.append(k, v));
     // Always include current academic year
@@ -39,7 +49,6 @@ export default function TeacherHomeworkPage() {
       await homeworkAPI.create(fd);
       toast.success('Homework assigned!');
       setModal(false);
-      setForm({ classId: '', section: '', subject: '', title: '', description: '', dueDate: '' });
       load();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
     finally { setSaving(false); }
@@ -61,11 +70,11 @@ export default function TeacherHomeworkPage() {
     <div>
       <div className="page-header">
         <div className="page-header-left"><h1>Homework Management</h1></div>
-        <button className="btn btn-primary" onClick={() => setModal(true)}>+ Assign Homework</button>
+        <button className="btn btn-primary" onClick={openNew}>+ Assign Homework</button>
       </div>
 
       {homeworks.length === 0
-        ? <EmptyState icon="📚" title="No homework assigned" description="Assign homework to your classes" action={<button className="btn btn-primary" onClick={() => setModal(true)}>+ Assign Homework</button>} />
+        ? <EmptyState icon="📚" title="No homework assigned" description="Assign homework to your classes" action={<button className="btn btn-primary" onClick={openNew}>+ Assign Homework</button>} />
         : <Card title={`Homework (${homeworks.length})`}>
           <div className="table-wrapper">
             <table>
@@ -79,9 +88,10 @@ export default function TeacherHomeworkPage() {
                     <td>{fmtDate(hw.dueDate)}</td>
                     <td><span className={`badge badge-${hw.status === 'active' ? 'success' : 'gray'}`}>{hw.status}</span></td>
                     <td>
-                      {hw.status === 'active' && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(hw._id)}>Cancel</button>
-                      )}
+                      {hw.status !== 'cancelled' && <div className="row-actions">
+                        <button className="btn btn-ghost btn-sm" onClick={() => openEdit(hw)}>Edit</button>
+                        {hw.status === 'active' && <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(hw._id)}>Cancel</button>}
+                      </div>}
                     </td>
                   </tr>
                 ))}
@@ -91,12 +101,12 @@ export default function TeacherHomeworkPage() {
         </Card>
       }
 
-      <Modal isOpen={modal} onClose={() => setModal(false)} title="Assign Homework"
-        footer={<><button className="btn btn-ghost" onClick={() => setModal(false)}>Cancel</button><button className="btn btn-primary" onClick={handleCreate} disabled={saving}>{saving ? 'Saving...' : 'Assign'}</button></>}>
+      <Modal isOpen={modal} onClose={() => setModal(false)} title={form._id ? 'Edit Homework' : 'Assign Homework'}
+        footer={<><button className="btn btn-ghost" onClick={() => setModal(false)}>Cancel</button><button className="btn btn-primary" onClick={handleCreate} disabled={saving}>{saving ? 'Saving...' : form._id ? 'Save' : 'Assign'}</button></>}>
         <div className="form-grid">
           <div className="form-group">
             <label className="form-label">Class *</label>
-            <select className="form-select" value={form.classId} onChange={e => setForm(f => ({ ...f, classId: e.target.value, section: '' }))}>
+            <select className="form-select" value={form.classId} disabled={!!form._id} onChange={e => setForm(f => ({ ...f, classId: e.target.value, section: '' }))}>
               <option value="">Select Class</option>
               {classes.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
             </select>
@@ -114,7 +124,7 @@ export default function TeacherHomeworkPage() {
           </div>
           <div className="form-group">
             <label className="form-label">Due Date *</label>
-            <input className="form-input" type="date" value={form.dueDate} min={todayStr()} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} />
+            <input className="form-input" type="date" value={form.dueDate} min={form._id ? undefined : todayStr()} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} />
           </div>
           <div className="form-group" style={{ gridColumn: '1/-1' }}>
             <label className="form-label">Title *</label>

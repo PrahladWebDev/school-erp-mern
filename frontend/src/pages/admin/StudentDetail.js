@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Icon, withIcon } from '../../components/common/Icon';
 import { useParams, useNavigate } from 'react-router-dom';
 import { studentAPI, feesAPI, examAPI, attendanceAPI } from '../../api';
-import { Card, PageLoader, Tabs, ProgressBar, Modal } from '../../components/common';
+import { Card, PageLoader, Tabs, ProgressBar, Modal, Avatar } from '../../components/common';
 import { Field, CredentialsModal } from '../../components/common/forms';
 import { inr, fmtDate, todayStr, downloadPdf, errMsg, titleCase, nameOf } from '../../utils/helpers';
+import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 
 export default function StudentDetail() {
@@ -23,6 +24,7 @@ export default function StudentDetail() {
   const [saving, setSaving] = useState(false);
   const [docType, setDocType] = useState('aadhaar');
 
+  const year = useSelector(s => s.auth.school?.currentAcademicYear);
   const load = useCallback(() => {
     // Only the student record is essential; the other tabs may fail on their own
     const optional = (p) => p.catch(() => null);
@@ -30,7 +32,7 @@ export default function StudentDetail() {
       studentAPI.getById(id),
       optional(feesAPI.getStudentFees(id)),
       optional(examAPI.getResults({ studentId: id })),
-      optional(attendanceAPI.getStudentHistory(id))
+      optional(attendanceAPI.getStudentHistory(id, { academicYear: year }))
     ])
       .then(([sRes, fRes, rRes, aRes]) => {
         setStudent(sRes.data.data.student);
@@ -41,7 +43,7 @@ export default function StudentDetail() {
       })
       .catch(err => toast.error(errMsg(err, 'Failed to load student')))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, year]);
   useEffect(() => { load(); }, [load]);
 
   if (loading) return <PageLoader />;
@@ -130,17 +132,18 @@ export default function StudentDetail() {
   return (
     <div>
       <div className="page-header">
-        <div className="page-header-left">
-          <h1>{student.firstName} {student.lastName}</h1>
-          <p>Adm. No: {student.admissionNumber} · {student.class?.name}{student.section ? ` - ${student.section}` : ''}</p>
+        <div className="page-header-left" style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+          <Avatar src={student.photo?.url} name={nameOf(student)} size="xl" />
+          <div><h1>{student.firstName} {student.lastName}</h1>
+          <p>Adm. No: {student.admissionNumber} · {student.class?.name}{student.section ? ` - ${student.section}` : ''}</p></div>
         </div>
         <div className="row-actions">
           <button className="btn btn-ghost" onClick={() => navigate(-1)}>← Back</button>
-          <button className="btn btn-ghost" onClick={() => handleReset()} disabled={resetting}><Icon e="🔑" size={16} /> Reset Login</button>
+          <button className="edit-only btn btn-ghost" onClick={() => handleReset()} disabled={resetting}><Icon e="🔑" size={16} /> Reset Login</button>
           {student.status === 'active'
             ? <button className="btn btn-outline" onClick={() => navigate(`/admin/fees/collect/${id}`)}><Icon e="💰" size={16} /> Collect Fee</button>
-            : student.status !== 'transferred' && <button className="btn btn-outline" onClick={() => changeStatus('active')}>Make Active</button>}
-          <button className="btn btn-primary" onClick={() => navigate(`/admin/students/${id}/edit`)}>Edit</button>
+            : student.status !== 'transferred' && <button className="edit-only btn btn-outline" onClick={() => changeStatus('active')}>Make Active</button>}
+          <button className="edit-only btn btn-primary" onClick={() => navigate(`/admin/students/${id}/edit`)}>Edit</button>
         </div>
       </div>
 
@@ -149,10 +152,10 @@ export default function StudentDetail() {
         <button className="btn btn-ghost btn-sm" onClick={() => certificate('character')}><Icon e="📄" size={16} /> Character</button>
         {student.transferDetails?.tcNumber
           ? <button className="btn btn-ghost btn-sm" onClick={() => certificate('tc')}><Icon e="📄" size={16} /> Download TC ({student.transferDetails.tcNumber})</button>
-          : <button className="btn btn-ghost btn-sm" onClick={() => setTcForm({ reason: '', toSchool: '', date: todayStr(), conduct: 'Good' })}><Icon e="🚪" size={16} /> Issue TC</button>}
+          : <button className="edit-only btn btn-ghost btn-sm" onClick={() => setTcForm({ reason: '', toSchool: '', date: todayStr(), conduct: 'Good' })}><Icon e="🚪" size={16} /> Issue TC</button>}
         {student.status === 'active' && <>
-          <button className="btn btn-ghost btn-sm" onClick={() => changeStatus('graduated')}>Mark Passed Out</button>
-          <button className="btn btn-ghost btn-sm" onClick={() => changeStatus('dropout')}>Mark Dropout</button>
+          <button className="edit-only btn btn-ghost btn-sm" onClick={() => changeStatus('graduated')}>Mark Passed Out</button>
+          <button className="edit-only btn btn-ghost btn-sm" onClick={() => changeStatus('dropout')}>Mark Dropout</button>
         </>}
       </div>
 
@@ -187,7 +190,7 @@ export default function StudentDetail() {
                 <Row label={`Guardian ${i + 1}`} value={`${g.name} (${g.relation})`} />
                 <Row label="Guardian Mobile" value={g.mobile} />
                 {(g.mobile || g.email) && <Row label="Parent Login" value={
-                  <button className="btn btn-ghost btn-sm" disabled={resetting} onClick={() => handleReset(g._id)}>{withIcon(g.userId ? '🔑 Reset password' : '+ Create login')}</button>} />}
+                  <button className="edit-only btn btn-ghost btn-sm" disabled={resetting} onClick={() => handleReset(g._id)}>{withIcon(g.userId ? '🔑 Reset password' : '+ Create login')}</button>} />}
               </div>
             ))}
           </Card>
@@ -233,7 +236,7 @@ export default function StudentDetail() {
             <select className="form-select" style={{ width: 190 }} aria-label="Document type" value={docType} onChange={e => setDocType(e.target.value)}>
               {['aadhaar', 'birth_certificate', 'transfer_certificate', 'marksheet', 'photo', 'other'].map(t => <option key={t} value={t}>{titleCase(t)}</option>)}
             </select>
-            <label className="btn btn-primary btn-sm">{saving ? 'Uploading...' : '+ Upload'}
+            <label className="edit-only btn btn-primary btn-sm">{saving ? 'Uploading...' : '+ Upload'}
               <input type="file" accept="image/jpeg,image/png,application/pdf" hidden disabled={saving} onChange={uploadDocument} />
             </label>
           </div>
@@ -245,7 +248,7 @@ export default function StudentDetail() {
                 <div><strong>{titleCase(d.type)}</strong> <span style={{ color: 'var(--gray-500)', fontSize: '0.92rem' }}>{d.name} · {fmtDate(d.uploadedAt)}</span></div>
                 <div className="row-actions">
                   <a className="btn btn-ghost btn-sm" href={d.url} target="_blank" rel="noreferrer">Open</a>
-                  <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => removeDocument(d._id)}>Remove</button>
+                  <button className="edit-only btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => removeDocument(d._id)}>Remove</button>
                 </div>
               </div>
             ))}
@@ -259,7 +262,7 @@ export default function StudentDetail() {
             const pct = result.obtainedPercentage || 0;
             const label = { pass: 'PASS', fail: 'FAIL', absent: 'ABSENT' }[result.result] || 'PENDING';
             return (
-              <Card key={result._id} title={result.examName || result.examId?.name || 'Exam'} className="mb-4" action={
+              <Card key={result._id} title={`${result.examName || result.examId?.name || 'Exam'} · ${result.className || ''} ${result.academicYear || ''}`} className="mb-4" action={
                 label !== 'PENDING' && <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(examAPI.getReportCard(result.examId?._id, id), `report-card-${student.admissionNumber}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> Report Card</button>}>
                 <div style={{ display: 'flex', gap: 32, marginBottom: 12 }}>
                   <div><div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary)' }}>{pct}%</div><div style={{ fontSize: '0.92rem', color: 'var(--gray-400)' }}>Score</div></div>

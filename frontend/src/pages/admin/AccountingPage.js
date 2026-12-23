@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../components/common/Icon';
+import { useSelector } from 'react-redux';
+import { sessionDay } from '../../utils/session';
 import toast from 'react-hot-toast';
 import { accountingAPI } from '../../api';
 import { Card, PageLoader, StatCard, Modal, Pagination } from '../../components/common';
@@ -10,7 +12,8 @@ const CATEGORIES = ['utilities', 'electricity', 'water', 'rent', 'maintenance', 
 const MODES = ['cash', 'bank_transfer', 'cheque', 'upi'].map(m => ({ value: m, label: titleCase(m) }));
 
 export default function AccountingPage() {
-  const [month, setMonth] = useState(monthStr());
+  const school = useSelector(s => s.auth.school);
+  const [month, setMonth] = useState(sessionDay(school).slice(0, 7));
   const [page, setPage] = useState(1);
   const [summary, setSummary] = useState({});
   const [data, setData] = useState({ expenses: [], pagination: {} });
@@ -51,8 +54,8 @@ export default function AccountingPage() {
         <div className="page-header-left"><h1>Accounting</h1><p>Income is fees received. Paid salaries are added by Payroll.</p></div>
         <div className="row-actions">
           <input className="form-input" style={{ width: 170 }} type="month" aria-label="Month" value={month} onChange={e => { setMonth(e.target.value); setPage(1); }} />
-          {month && <button className="btn btn-ghost" onClick={() => { setMonth(''); setPage(1); }}>All time</button>}
-          <button className="btn btn-primary" onClick={() => setForm({ category: 'utilities', description: '', amount: '', date: todayStr(), paymentMode: 'cash', paidTo: '', billNumber: '' })}>+ Record Expense</button>
+          {month && <button className="btn btn-ghost" onClick={() => { setMonth(''); setPage(1); }}>{school?.oldSession ? 'Whole session' : 'All time'}</button>}
+          <button className="edit-only btn btn-primary" onClick={() => setForm({ category: 'utilities', description: '', amount: '', date: todayStr(), paymentMode: 'cash', paidTo: '', billNumber: '' })}>+ Record Expense</button>
         </div>
       </div>
       <div className="grid-4 mb-5">
@@ -77,8 +80,8 @@ export default function AccountingPage() {
               <tr key={e._id}>
                 <td>{fmtDate(e.date)}</td><td>{titleCase(e.category)}</td><td translate="no">{e.description || e.title}</td><td>{e.paidTo || '—'}</td><td>{titleCase(e.paymentMode)}</td><td><strong>{inr(e.amount)}</strong></td>
                 <td>{e.category !== 'salary' && <div className="row-actions">
-                  <button className="btn btn-ghost btn-sm" onClick={() => setForm({ _id: e._id, category: e.category, description: e.description || e.title, amount: e.amount, date: dateInput(e.date), paymentMode: e.paymentMode, paidTo: e.paidTo || '', billNumber: e.billNumber || '' })}>Edit</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => remove(e)}>Delete</button></div>}</td>
+                  <button className="edit-only btn btn-ghost btn-sm" onClick={() => setForm({ _id: e._id, category: e.category, description: e.description || e.title, amount: e.amount, date: dateInput(e.date), paymentMode: e.paymentMode, paidTo: e.paidTo || '', billNumber: e.billNumber || '' })}>Edit</button>
+                  <button className="edit-only btn btn-ghost btn-sm" onClick={() => remove(e)}>Delete</button></div>}</td>
               </tr>
             ))}</tbody>
           </table></div>

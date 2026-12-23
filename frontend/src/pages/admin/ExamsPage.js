@@ -64,7 +64,7 @@ export default function ExamsPage() {
     <div>
       <div className="page-header">
         <div className="page-header-left"><h1>Examinations</h1><p>Session {year}</p></div>
-        <button className="btn btn-primary" onClick={() => setForm({ name: '', examType: 'unit_test', classId: '', startDate: '', endDate: '', subjects: [blankSubject()] })}>+ Create Exam</button>
+        <button className="edit-only btn btn-primary" onClick={() => setForm({ name: '', examType: 'unit_test', classId: '', startDate: '', endDate: '', subjects: [blankSubject()] })}>+ Create Exam</button>
       </div>
 
       {loading ? <PageLoader /> : !exams.length ? <EmptyState icon="📋" title="No exams yet" description="Create an exam, then enter marks and publish the results." /> : (
@@ -80,15 +80,15 @@ export default function ExamsPage() {
               <div>{e.subjects?.length || 0} subjects · marks saved for {e.resultsEntered} students</div>
             </div>
             <div className="row-actions">
-              {e.status !== 'cancelled' && <button className="btn btn-outline btn-sm" onClick={() => navigate(`/admin/exams/${e._id}/marks`)}>Enter Marks</button>}
+              {e.status !== 'cancelled' && <button className="btn btn-outline btn-sm" onClick={() => navigate(`/admin/exams/${e._id}/marks`)}>{school?.oldSession ? 'See Marks' : 'Enter Marks'}</button>}
               {e.status !== 'cancelled' && e.resultsEntered > 0 && (e.isResultPublished
-                ? <button className="btn btn-ghost btn-sm" onClick={() => act('Hide these results from students and parents?', () => examAPI.publish(e._id, false), 'Results hidden')}>Unpublish</button>
-                : <button className="btn btn-accent btn-sm" onClick={() => act('Publish? Students and parents will be able to see the results.', () => examAPI.publish(e._id), 'Results published')}>Publish</button>)}
+                ? <button className="edit-only btn btn-ghost btn-sm" onClick={() => act('Hide these results from students and parents?', () => examAPI.publish(e._id, false), 'Results hidden')}>Unpublish</button>
+                : <button className="edit-only btn btn-accent btn-sm" onClick={() => act('Publish? Students and parents will be able to see the results.', () => examAPI.publish(e._id), 'Results published')}>Publish</button>)}
               {['upcoming', 'ongoing'].includes(e.status) && <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/exams/${e._id}/admit-cards`)}>Admit Cards</button>}
-              <button className="btn btn-ghost btn-sm" onClick={() => openEdit(e)}>Edit</button>
+              <button className="edit-only btn btn-ghost btn-sm" onClick={() => openEdit(e)}>Edit</button>
               {!e.resultsEntered
-                ? <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => act(`Delete "${e.name}"?`, () => examAPI.delete(e._id), 'Exam deleted')}>Delete</button>
-                : !e.isResultPublished && e.status !== 'cancelled' && <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => act(`Cancel "${e.name}"?`, () => examAPI.update(e._id, { status: 'cancelled' }), 'Exam cancelled')}>Cancel</button>}
+                ? <button className="edit-only btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => act(`Delete "${e.name}"?`, () => examAPI.delete(e._id), 'Exam deleted')}>Delete</button>
+                : !e.isResultPublished && e.status !== 'cancelled' && <button className="edit-only btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => act(`Cancel "${e.name}"?`, () => examAPI.update(e._id, { status: 'cancelled' }), 'Exam cancelled')}>Cancel</button>}
             </div>
             {e.isResultPublished && <div style={{ marginTop: 10 }}><span className="badge badge-success">Results published</span></div>}
           </div>

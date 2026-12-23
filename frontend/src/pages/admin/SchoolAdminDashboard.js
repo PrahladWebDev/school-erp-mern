@@ -5,6 +5,7 @@ import { StatCard, Card, PageLoader } from '../../components/common';
 import { inr, fmtDate } from '../../utils/helpers';
 import { Icon } from '../../components/common/Icon';
 import { ChevronRight } from 'lucide-react';
+import OldSessionDashboard from '../../components/common/OldSessionDashboard';
 import toast from 'react-hot-toast';
 
 export default function SchoolAdminDashboard() {
@@ -20,6 +21,7 @@ export default function SchoolAdminDashboard() {
   }, []);
 
   if (loading) return <PageLoader />;
+  if (data?.session) return <OldSessionDashboard data={data.session} />;
   const { stats = {}, recentAdmissions = [], recentNotices = [], notMarked = [], upcoming = [], birthdays = [], holiday } = data || {};
   const { todayAttendance = {}, feeCollection = {} } = stats;
 

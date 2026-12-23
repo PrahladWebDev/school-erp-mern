@@ -7,6 +7,7 @@ import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import BottomNav from './BottomNav';
 import { watchTables } from '../../utils/stackTables';
+import { hasPast, openSession } from '../../utils/session';
 import ForcePasswordChange from './ForcePasswordChange';
 import LockedScreen from './LockedScreen';
 
@@ -29,6 +30,10 @@ export default function AppLayout() {
   const main = useCallback(el => { stop.current?.(); stop.current = el ? watchTables(el) : null; }, []);
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+
+  // Hides every button that would change something (.edit-only)
+  const old = !!school?.oldSession;
+  useEffect(() => { document.body.classList.toggle('old-session', old); return () => document.body.classList.remove('old-session'); }, [old]);
 
   if (user?.mustChangePassword) return <ForcePasswordChange />;
 
@@ -60,7 +65,14 @@ export default function AppLayout() {
               {sub.status === 'grace' ? 'The subscription has expired. The school will be locked soon.' : `The subscription ends in ${sub.daysLeft} days.`} <Link to="/admin/subscription">Renew</Link>
             </div>
           )}
-          <Outlet />
+          {old && (
+            <div className="session-bar" role="status">
+              <span>Viewing old session <strong>{school.currentAcademicYear}</strong></span>
+              <small>View only. Old dues can still be collected.</small>
+              <button type="button" className="btn btn-sm" onClick={() => openSession('')}>{`Back to ${school.realYear}`}</button>
+            </div>
+          )}
+          {old && !hasPast(pathname) ? <div className="empty-state"><h3>This page has no old records</h3><p>Go back to the current session to use it.</p></div> : <Outlet />}
         </main>
       </div>
       <BottomNav onMenu={() => dispatch(toggleMobileSidebar())} />

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Icon, withIcon } from '../../components/common/Icon';
 import { useNavigate, useParams } from 'react-router-dom';
-import { teacherAPI } from '../../api';
+import { teacherAPI, media } from '../../api';
 import { Card, Modal, PageLoader } from '../../components/common';
 import { todayStr, dateInput, errMsg } from '../../utils/helpers';
 import toast from 'react-hot-toast';
@@ -147,7 +147,7 @@ export default function AddTeacherPage() {
             overflow:'hidden', flexShrink:0
           }}>
             {photoPreview
-              ? <img src={photoPreview} alt="Preview" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+              ? <img src={media(photoPreview)} alt="Preview" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
               : <span style={{ fontSize:32 }}><Icon e="📷" size={16} /></span>}
           </div>
           <div>

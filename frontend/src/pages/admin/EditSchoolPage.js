@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../components/common/Icon';
 import { useParams, useNavigate } from 'react-router-dom';
-import { superAdminAPI } from '../../api';
+import { superAdminAPI, media } from '../../api';
 import { Card, PageLoader } from '../../components/common';
 import { LocationPickerMap } from '../../components/common';
 import toast from 'react-hot-toast';
@@ -171,7 +171,7 @@ export default function EditSchoolPage() {
           <input className="form-input" type="url" value={form['logo.url'] || ''} onChange={e => set('logo.url', e.target.value)} placeholder="https://example.com/logo.png" />
           {form['logo.url'] && (
             <div style={{ marginTop: 8 }}>
-              <img src={form['logo.url']} alt="Logo" style={{ height: 60, width: 60, objectFit: 'cover', borderRadius: '50%', border: '2px solid var(--gray-200)' }} onError={e => e.target.style.display='none'} />
+              <img src={media(form['logo.url'])} alt="Logo" style={{ height: 60, width: 60, objectFit: 'cover', borderRadius: '50%', border: '2px solid var(--gray-200)' }} onError={e => e.target.style.display='none'} />
             </div>
           )}
         </div>

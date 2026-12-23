@@ -128,6 +128,7 @@ const studentSchema = new mongoose.Schema({
     fromClass: { type: mongoose.Schema.Types.ObjectId, ref: 'Class' },
     fromClassName: { type: String },
     fromSection: { type: String },
+    fromRollNumber: { type: String },
     fromAcademicYear: { type: String },
     toClass: { type: mongoose.Schema.Types.ObjectId, ref: 'Class' },
     toClassName: { type: String },

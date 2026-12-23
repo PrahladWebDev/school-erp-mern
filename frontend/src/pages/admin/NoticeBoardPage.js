@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { noticeAPI } from '../../api';
 import { Card, PageLoader, EmptyState, Modal, ConfirmDialog } from '../../components/common';
-import { todayStr, fmtDate } from '../../utils/helpers';
+import { todayStr, fmtDate, dateInput } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 
 export default function NoticeBoardPage() {
@@ -29,14 +29,17 @@ export default function NoticeBoardPage() {
     if (!form.title || !form.content) return toast.error('Title and content are required');
     setSaving(true);
     try {
-      await noticeAPI.create(form);
-      toast.success('Notice published!');
+      const { _id, ...body } = form;
+      if (_id) await noticeAPI.update(_id, { ...body, expiryDate: body.expiryDate || null }); else await noticeAPI.create(body);
+      toast.success(_id ? 'Notice updated' : 'Notice published!');
       setModal(false);
-      setForm({ title: '', content: '', category: 'general', targetAudience: 'all', publishDate: todayStr() });
       load();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
     finally { setSaving(false); }
   };
+
+  const openNew = () => { setForm({ title: '', content: '', category: 'general', targetAudience: 'all', publishDate: todayStr() }); setModal(true); };
+  const openEdit = (n) => { setForm({ _id: n._id, title: n.title, content: n.content, category: n.category, targetAudience: n.targetAudience?.length > 1 ? n.targetAudience : n.targetAudience?.[0] || 'all', publishDate: dateInput(n.publishDate), expiryDate: dateInput(n.expiryDate) }); setModal(true); };
 
   const handleDelete = async () => {
     try { await noticeAPI.delete(deleteId); toast.success('Notice deleted'); setDeleteId(null); load(); }
@@ -45,18 +48,18 @@ export default function NoticeBoardPage() {
 
   if (loading) return <PageLoader />;
 
-  const AUDIENCE_LABELS = { all: 'All', students: 'Students', teachers: 'Teachers', parents: 'Parents' };
-  const CATEGORY_LABELS = { general: 'General', exam: 'Exam', holiday: 'Holiday', event: 'Event', urgent: 'Urgent' };
+  const AUDIENCE_LABELS = { all: 'All', students: 'Students', teachers: 'Teachers', parents: 'Parents', staff: 'Staff' };
+  const CATEGORY_LABELS = { general: 'General', exam: 'Exam', holiday: 'Holiday', event: 'Event', circular: 'Circular', fees: 'Fees', urgent: 'Urgent', other: 'Other' };
 
   return (
     <div>
       <div className="page-header">
         <div className="page-header-left"><h1>Notice Board</h1></div>
-        <button className="btn btn-primary" onClick={() => setModal(true)}>+ Post Notice</button>
+        <button className="btn btn-primary" onClick={openNew}>+ Post Notice</button>
       </div>
 
       {notices.length === 0
-        ? <EmptyState icon="📢" title="No notices" action={<button className="btn btn-primary" onClick={() => setModal(true)}>+ Post Notice</button>} />
+        ? <EmptyState icon="📢" title="No notices" action={<button className="btn btn-primary" onClick={openNew}>+ Post Notice</button>} />
         : <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {notices.map(n => (
             <Card key={n._id}>
@@ -73,15 +76,18 @@ export default function NoticeBoardPage() {
                     Posted: {fmtDate(n.publishDate)} {n.expiryDate ? `• Expires: ${fmtDate(n.expiryDate)}` : ''}
                   </div>
                 </div>
-                <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)', marginLeft: 12 }} onClick={() => setDeleteId(n._id)}>Delete</button>
+                <div className="row-actions" style={{ marginLeft: 12 }}>
+                  <button className="btn btn-ghost btn-sm" onClick={() => openEdit(n)}>Edit</button>
+                  <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => setDeleteId(n._id)}>Delete</button>
+                </div>
               </div>
             </Card>
           ))}
         </div>
       }
 
-      <Modal isOpen={modal} onClose={() => setModal(false)} title="Post Notice"
-        footer={<><button className="btn btn-ghost" onClick={() => setModal(false)}>Cancel</button><button className="btn btn-primary" onClick={handleCreate} disabled={saving}>{saving ? 'Posting...' : 'Post Notice'}</button></>}>
+      <Modal isOpen={modal} onClose={() => setModal(false)} title={form._id ? 'Edit Notice' : 'Post Notice'}
+        footer={<><button className="btn btn-ghost" onClick={() => setModal(false)}>Cancel</button><button className="btn btn-primary" onClick={handleCreate} disabled={saving}>{saving ? 'Saving...' : form._id ? 'Save' : 'Post Notice'}</button></>}>
         <div className="form-grid">
           <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label">Title *</label>
             <input className="form-input" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Notice title" />
@@ -92,7 +98,8 @@ export default function NoticeBoardPage() {
             </select>
           </div>
           <div className="form-group"><label className="form-label">Target Audience</label>
-            <select className="form-select" value={form.targetAudience} onChange={e => setForm(f => ({ ...f, targetAudience: e.target.value }))}>
+            <select className="form-select" value={[].concat(form.targetAudience).join()} onChange={e => setForm(f => ({ ...f, targetAudience: e.target.value.split(',') }))}>
+              {[].concat(form.targetAudience).length > 1 && <option value={form.targetAudience.join()}>{form.targetAudience.map(a => AUDIENCE_LABELS[a] || a).join(', ')}</option>}
               {Object.entries(AUDIENCE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>

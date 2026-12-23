@@ -1,5 +1,6 @@
 'use strict';
 
+const { readMedia } = require('../utils/media');
 const path = require('path');
 const PDFKit = require('pdfkit');
 const QRCode = require('qrcode');
@@ -32,6 +33,7 @@ class PDFDocument extends PDFKit {
 
 // Load an image so pdfkit can place it. Resolves to null on any problem.
 const fetchImage = (url) => new Promise((resolve) => {
+  if (/^\/media\//.test(url || '')) return readMedia(url).then(resolve);
   if (!url || !/^https?:/.test(url)) return resolve(null);
   try {
     const req = require(url.startsWith('https') ? 'https' : 'http').get(url, { timeout: 5000 }, (res) => {
@@ -71,6 +73,8 @@ const drawSchoolHeader = (doc, school, title) => {
 
   // Border box
   doc.rect(30, 30, doc.page.width - 60, 90).stroke('#1a56db');
+
+  if (school.logoBuffer) try { doc.image(school.logoBuffer, 40, 44, { fit: [62, 62] }); } catch { /* unsupported image */ }
 
   // School name
   doc.fontSize(18).fillColor('#1a56db').font('Helvetica-Bold')
@@ -398,7 +402,9 @@ const generateStudentIDCards = async ({ school, students }) => {
     const photoBuffer = await fetchImage(student.photo?.url);
     if (photoBuffer) {
       try {
-        doc.image(photoBuffer, photoX + 1, photoY + 1, { width: photoW - 2, height: photoH - 2, cover: [photoW - 2, photoH - 2] });
+        // Any shape of photo fills the frame and is cut at its edge
+        doc.save().rect(photoX + 1, photoY + 1, photoW - 2, photoH - 2).clip()
+          .image(photoBuffer, photoX + 1, photoY + 1, { cover: [photoW - 2, photoH - 2], align: 'center', valign: 'center' }).restore();
       } catch (_) {
         doc.fontSize(8).fillColor('#a0aec0').text('PHOTO', photoX, photoY + 26, { width: photoW, align: 'center' });
       }
@@ -724,7 +730,10 @@ const generateSubscriptionInvoice = async ({ school, invoice }) => {
   return bufferPromise;
 };
 
-module.exports = {
+// Every PDF gets the school's logo, loaded once
+const withLogo = (make) => async (data) => make({ ...data, school: { ...data.school, logoBuffer: await fetchImage(data.school?.logo?.url) } });
+
+module.exports = Object.fromEntries(Object.entries({
   generateAdmitCards,
   generateFinalReportCards,
   generateGatePass,
@@ -735,4 +744,4 @@ module.exports = {
   generateReportCard,
   generateAttendanceSheet,
   generateStudentIDCards
-};
+}).map(([name, make]) => [name, withLogo(make)]));

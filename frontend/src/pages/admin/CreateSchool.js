@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { withIcon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
-import { superAdminAPI } from '../../api';
+import { superAdminAPI, media } from '../../api';
 import { Card } from '../../components/common';
 import { LocationPickerMap } from '../../components/common';
 import toast from 'react-hot-toast';
@@ -109,7 +109,7 @@ export default function CreateSchool() {
                 value={form.logo.url} onChange={e => setForm(f => ({ ...f, logo:{ url: e.target.value } }))} />
               {form.logo.url && (
                 <div style={{ marginTop: 8 }}>
-                  <img src={form.logo.url} alt="Logo preview" style={{ height: 60, width: 60, objectFit: 'cover', borderRadius: '50%', border: '2px solid var(--gray-200)' }} onError={e => e.target.style.display='none'} />
+                  <img src={media(form.logo.url)} alt="Logo preview" style={{ height: 60, width: 60, objectFit: 'cover', borderRadius: '50%', border: '2px solid var(--gray-200)' }} onError={e => e.target.style.display='none'} />
                 </div>
               )}
             </div>

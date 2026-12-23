@@ -293,9 +293,15 @@ const pendingFilter = async (req) => {
   const { classId, section, academicYear, status, search } = req.query;
   const filter = { status: { $in: OPEN }, dueAmount: { $gt: 0 } };
   if (OPEN.includes(status)) filter.status = status;
-  if (classId) filter.classId = oid(classId);
-  if (section) filter.section = section.toUpperCase();
-  if (academicYear) filter.academicYear = academicYear;
+  const year = req.oldSession || academicYear;
+  if (year) filter.academicYear = year;
+  if (classId && year) {
+    filter.classId = oid(classId);
+    if (section) filter.section = section.toUpperCase();
+  } else if (classId) {
+    // By the class the student is in now, so dues from last year are not missed
+    filter.studentId = { $in: await req.tenantDb.Student.distinct('_id', { class: oid(classId), ...(section && { section: section.toUpperCase() }) }) };
+  }
   if (search?.trim()) filter.$or = [{ studentName: searchRegex(search) }, { admissionNumber: searchRegex(search) }];
   return filter;
 };
@@ -324,7 +330,7 @@ const getPendingFees = async (req, res, next) => {
 const getDefaulters = async (req, res, next) => {
   try {
     const { FeePayment } = req.tenantDb;
-    const filter = await pendingFilter({ ...req, tenantDb: req.tenantDb, query: { status: 'overdue', ...req.query } });
+    const filter = await pendingFilter({ tenantDb: req.tenantDb, oldSession: req.oldSession, query: { status: 'overdue', ...req.query } });
     const list = await FeePayment.aggregate([
       { $match: filter },
       { $group: {

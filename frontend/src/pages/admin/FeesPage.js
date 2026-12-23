@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../components/common/Icon';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { sessionDates } from '../../utils/session';
 import toast from 'react-hot-toast';
 import { feesAPI, classAPI } from '../../api';
 import { Card, PageLoader, SearchInput, Pagination, Modal, Tabs } from '../../components/common';
@@ -32,7 +33,7 @@ export default function FeesPage() {
   const [pending, setPending] = useState({ fees: [], pagination: {} });
   const [defaulters, setDefaulters] = useState({ defaulters: [] });
   const [chosen, setChosen] = useState([]);
-  const [range, setRange] = useState({ from: todayStr(), to: todayStr() });
+  const [range, setRange] = useState(school?.oldSession ? sessionDates(school) : { from: todayStr(), to: todayStr() });
   const [dayBook, setDayBook] = useState({ receipts: [], byMode: {} });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -74,9 +75,17 @@ export default function FeesPage() {
   const saveStructure = async () => {
     setSaving(true);
     try {
+      const feeItems = structForm.feeItems.map(i => ({ ...i, amount: Number(i.amount) }));
+      if (structForm._id) {
+        // Amounts are sent only when changed: the server refuses them once the fee is assigned
+        const same = JSON.stringify(feeItems) === structForm.before;
+        await feesAPI.updateStructure(structForm._id, { name: structForm.name, ...(!same && { feeItems }) });
+        toast.success('Fee structure updated'); setStructForm(null); loadStructures();
+        return;
+      }
       await feesAPI.createStructure({
         ...structForm, academicYear: year, applicableTo: structForm.classId ? 'class' : 'all',
-        feeItems: structForm.feeItems.map(i => ({ ...i, amount: Number(i.amount) }))
+        feeItems
       });
       toast.success('Fee structure created. Now assign it to a class.');
       setStructForm(null); setTab('structures'); loadStructures();
@@ -120,8 +129,8 @@ export default function FeesPage() {
       <div className="page-header">
         <div className="page-header-left"><h1>Fee Management</h1><p>Session {year}</p></div>
         <div className="row-actions">
-          <button className="btn btn-outline" onClick={() => setStructForm({ name: '', classId: '', feeItems: [newItem()] })}>+ Fee Structure</button>
-          <button className="btn btn-outline" onClick={() => openAssign()}>+ Assign Fee</button>
+          <button className="edit-only btn btn-outline" onClick={() => setStructForm({ name: '', classId: '', feeItems: [newItem()] })}>+ Fee Structure</button>
+          <button className="edit-only btn btn-outline" onClick={() => openAssign()}>+ Assign Fee</button>
           <button className="btn btn-primary" onClick={() => navigate('/admin/fees/collect')}><Icon e="💰" size={16} /> Collect Fee</button>
         </div>
       </div>
@@ -224,9 +233,10 @@ export default function FeesPage() {
                   <td><strong>{inr(structTotal(s.feeItems || []))}</strong></td>
                   <td><span className={`badge badge-${s.isActive ? 'success' : 'gray'}`}>{s.isActive ? 'Active' : 'Inactive'}</span></td>
                   <td><div className="row-actions">
-                    {s.isActive && <button className="btn btn-primary btn-sm" onClick={() => openAssign(s._id)}>Assign</button>}
-                    <button className="btn btn-ghost btn-sm" onClick={() => toggleStructure(s)}>{s.isActive ? 'Deactivate' : 'Activate'}</button>
-                    {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => deleteStructure(s)}>Delete</button>}
+                    {s.isActive && <button className="edit-only btn btn-primary btn-sm" onClick={() => openAssign(s._id)}>Assign</button>}
+                    <button className="edit-only btn btn-ghost btn-sm" onClick={() => setStructForm({ _id: s._id, name: s.name, classId: s.classId?._id || '', feeItems: s.feeItems.map(i => ({ ...i })), before: JSON.stringify(s.feeItems) })}>Edit</button>
+                    <button className="edit-only btn btn-ghost btn-sm" onClick={() => toggleStructure(s)}>{s.isActive ? 'Deactivate' : 'Activate'}</button>
+                    {isAdmin && <button className="edit-only btn btn-ghost btn-sm" onClick={() => deleteStructure(s)}>Delete</button>}
                   </div></td>
                 </tr>
               ))}
@@ -236,13 +246,13 @@ export default function FeesPage() {
         </Card>
       )}
 
-      <Modal isOpen={!!structForm} onClose={() => setStructForm(null)} title="Create Fee Structure" size="modal-lg" footer={<>
+      <Modal isOpen={!!structForm} onClose={() => setStructForm(null)} title={structForm?._id ? 'Edit Fee Structure' : 'Create Fee Structure'} size="modal-lg" footer={<>
         <button className="btn btn-ghost" onClick={() => setStructForm(null)}>Cancel</button>
-        <button className="btn btn-primary" onClick={saveStructure} disabled={saving}>{saving ? 'Saving...' : 'Create'}</button></>}>
+        <button className="btn btn-primary" onClick={saveStructure} disabled={saving}>{saving ? 'Saving...' : structForm?._id ? 'Save' : 'Create'}</button></>}>
         {structForm && <>
           <div className="form-grid">
             <Field label="Name" required value={structForm.name} onChange={v => setStructForm(f => ({ ...f, name: v }))} placeholder={`Class 5 fees ${year}`} />
-            <Field label="For" value={structForm.classId} onChange={v => setStructForm(f => ({ ...f, classId: v }))} options={classOptions} />
+            <Field label="For" disabled={!!structForm._id} value={structForm.classId} onChange={v => setStructForm(f => ({ ...f, classId: v }))} options={classOptions} />
           </div>
           {structForm.feeItems.map((it, i) => (
             <div key={i} style={{ border: '1px solid var(--gray-200)', borderRadius: 8, padding: '12px 12px 0', marginBottom: 10 }}>

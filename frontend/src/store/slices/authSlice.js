@@ -1,10 +1,12 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { authAPI, clearSession } from '../../api';
+import { withSession, forgetSession } from '../../utils/session';
 
 export const loginUser = createAsyncThunk('auth/login', async (credentials, { rejectWithValue }) => {
   try {
     const { data } = await authAPI.login(credentials);
     const { user, accessToken, refreshToken } = data.data;
+    forgetSession();
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
     if (user.schoolId) localStorage.setItem('schoolId', user.schoolId);
@@ -38,14 +40,14 @@ const authSlice = createSlice({
   },
   reducers: {
     clearError: (s) => { s.error = null; },
-    setSchool:  (s, a) => { s.school = a.payload; },
+    setSchool:  (s, a) => { s.school = withSession(a.payload, s.user); },
   },
   extraReducers: (b) => {
     b.addCase(loginUser.pending,   (s) => { s.loading = true; s.error = null; })
      .addCase(loginUser.fulfilled, (s, a) => { s.loading = false; s.user = a.payload.user; s.accessToken = a.payload.accessToken; s.isAuthenticated = true; s.initialized = true; })
      .addCase(loginUser.rejected,  (s, a) => { s.loading = false; s.error = a.payload; })
      .addCase(logoutUser.fulfilled,(s) => { s.user = null; s.school = null; s.accessToken = null; s.isAuthenticated = false; })
-     .addCase(fetchMe.fulfilled,   (s, a) => { s.user = a.payload.user; s.school = a.payload.school; s.initialized = true; })
+     .addCase(fetchMe.fulfilled,   (s, a) => { s.user = a.payload.user; s.school = withSession(a.payload.school, a.payload.user); s.initialized = true; })
      .addCase(fetchMe.rejected,    (s) => { s.initialized = true; });
   },
 });

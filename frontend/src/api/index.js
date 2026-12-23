@@ -1,12 +1,16 @@
 import axios from 'axios';
+import { viewedYear, forgetSession } from '../utils/session';
 
 export const API_BASE = process.env.REACT_APP_API_URL || '/api';
+// Pictures kept on the server are stored as /media/...; full addresses stay as they are
+export const media = (url) => (url?.startsWith('/media/') ? `${API_BASE}${url}` : url);
 
 // Logging out clears everything except the chosen language
 export const clearSession = () => {
   const lang = localStorage.getItem('lang');
   localStorage.clear();
   if (lang) localStorage.setItem('lang', lang);
+  forgetSession();
 };
 
 const api = axios.create({
@@ -23,6 +27,7 @@ api.interceptors.request.use(
 
     const schoolId = localStorage.getItem('schoolId');
     if (schoolId) config.headers['x-school-id'] = schoolId;
+    if (viewedYear()) config.headers['x-session'] = viewedYear(); // looking at an old session
 
     return config;
   },
@@ -115,6 +120,7 @@ export const authAPI = {
     return r;
   }),
   updateProfile:   (data) => api.put('/auth/update-profile', data),
+  uploadAvatar:    (formData) => api.post('/auth/avatar', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
   forgotPassword:  (data) => api.post('/auth/forgot-password', data),
   resetPassword:   (token, data) => api.post(`/auth/reset-password/${token}`, data),
 };
@@ -204,6 +210,7 @@ export const teacherAPI = {
 export const classAPI = {
   getAll:   (params)   => api.get('/classes', { params }),
   getById:  (id)       => api.get(`/classes/${id}`),
+  getSessions: ()      => api.get('/classes/sessions'),
   create:   (data)     => api.post('/classes', data),
   update:   (id, data) => api.put(`/classes/${id}`, data),
   delete:   (id)       => api.delete(`/classes/${id}`),
@@ -294,6 +301,7 @@ export const timetableAPI = {
   getMy:  (params) => api.get('/timetable/my', { params }), // students and parents
   getTeacher: ()   => api.get('/timetable/teacher'),
   get:    (params) => api.get('/timetable', { params }),
+  getOverview: ()  => api.get('/timetable/overview'), // admin: every class
   create: (data)   => api.post('/timetable', data),
 };
 
@@ -310,6 +318,7 @@ export const accountingAPI = {
 export const scholarshipAPI = {
   getAll:           (params)     => api.get('/scholarships', { params }),
   create:           (data)       => api.post('/scholarships', data),
+  update:           (id, data)   => api.put(`/scholarships/${id}`, data),
   apply:            (id, data)   => api.post(`/scholarships/${id}/apply`, data),
   updateApplication:(id, appId, data) => api.patch(`/scholarships/${id}/applications/${appId}`, data),
 };

@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
+import { media } from '../../api';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { logoutUser } from '../../store/slices/authSlice';
 import { Icon } from '../common/Icon';
+import SessionPicker from './SessionPicker';
+import { hasPast } from '../../utils/session';
 import { NAV, EXACT } from '../../utils/nav';
 import { ROLE_LABELS, roleBase } from '../../utils/roles';
 import { t } from '../../utils/i18n';
@@ -15,7 +18,9 @@ export default function Sidebar({ collapsed, mobileOpen, onClose, onToggle }) {
   const { user, school } = useSelector(s => s.auth);
   const [query, setQuery] = useState('');
 
-  const sections = NAV[user?.role] || [];
+  const all = NAV[user?.role] || [];
+  // An old session shows only the pages that have old records
+  const sections = !school?.oldSession ? all : all.map(s => ({ ...s, items: s.items.filter(i => hasPast(i.to)) })).filter(s => s.items.length);
   const initials = user?.name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'U';
   const schoolName = school?.name || user?.schoolCode || 'School ERP';
   const many = sections.reduce((n, s) => n + s.items.length, 0) > 10;
@@ -35,11 +40,12 @@ export default function Sidebar({ collapsed, mobileOpen, onClose, onToggle }) {
     <aside className={`sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`} aria-label="Menu">
       <div className="sidebar-logo">
         {school?.logo?.url
-          ? <img src={school.logo.url} alt="" className="sidebar-logo-img" />
+          ? <img src={media(school.logo.url)} alt="" className="sidebar-logo-img" />
           : <div className="sidebar-logo-img" translate="no">{schoolName.charAt(0)}</div>}
         <div className="sidebar-logo-text">
           <div className="sidebar-logo-name" translate="no" title={schoolName}>{schoolName}</div>
-          <div className="sidebar-logo-sub">{school?.currentAcademicYear ? <><span>Session</span> {school.currentAcademicYear}</> : 'All schools'}</div>
+          {user?.role === 'school_admin' && <SessionPicker className="in-menu" />}
+          <div className={`sidebar-logo-sub ${user?.role === 'school_admin' ? 'desktop-only' : ''}`}>{school?.currentAcademicYear ? <><span>Session</span> {school.currentAcademicYear}</> : 'All schools'}</div>
         </div>
         <button type="button" className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={20} /></button>
       </div>
@@ -68,7 +74,7 @@ export default function Sidebar({ collapsed, mobileOpen, onClose, onToggle }) {
 
       <div className="sidebar-footer">
         <button type="button" className="sidebar-user" onClick={() => { close(); navigate(`${roleBase(user?.role)}/profile`); }} title="Profile & Settings">
-          {user?.avatar?.url ? <img src={user.avatar.url} alt="" className="avatar avatar-sm" /> : <span className="avatar avatar-sm" translate="no">{initials}</span>}
+          {user?.avatar?.url ? <img src={media(user.avatar.url)} alt="" className="avatar avatar-sm" /> : <span className="avatar avatar-sm" translate="no">{initials}</span>}
           <span className="sidebar-user-info">
             <span className="sidebar-user-name" translate="no">{user?.name}</span>
             <span className="sidebar-user-role">{ROLE_LABELS[user?.role]}</span>

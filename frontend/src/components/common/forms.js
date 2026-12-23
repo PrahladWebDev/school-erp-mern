@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import toast from 'react-hot-toast';
 import { studentAPI, parentAPI } from '../../api';
-import { Modal } from './index';
+import { Modal, Avatar } from './index';
 import { nameOf } from '../../utils/helpers';
 
 // ─── Labelled input / select / textarea ────────────────────────────────────────
@@ -127,11 +127,13 @@ export function ChildPicker({ children: kids, child, setChildId }) {
   if (!child) return null;
   return (
     <div className="card mb-4" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <Avatar src={child.photo?.url} name={nameOf(child)} />
       {kids.length > 1 ? (
         <select className="form-select" style={{ width: 240 }} aria-label="Select child" value={child._id} onChange={e => setChildId(e.target.value)}>
           {kids.map(c => <option key={c._id} value={c._id}>{nameOf(c)}</option>)}
         </select>
       ) : <strong>{nameOf(child)}</strong>}
+
       <span style={{ fontSize: '0.95rem', color: 'var(--gray-500)' }}>
         {child.class?.name}{child.section ? ` ${child.section}` : ''} · {child.admissionNumber}
       </span>
