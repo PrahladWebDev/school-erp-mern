@@ -114,6 +114,8 @@ const schoolSchema = new mongoose.Schema({
   },
   libraryFinePerDay: { type: Number, min: 0, default: 2 },
   libraryLoanDays: { type: Number, min: 1, default: 14 },
+  lateAfter: { type: String, match: [/^$|^([01]\d|2[0-3]):[0-5]\d$/, 'Time must look like 09:15'], default: '' }, // card scans after this are "late"
+  deviceKeyHash: { type: String, select: false }, // biometric / RFID machine key
   onlineAdmissionsOpen: { type: Boolean, default: false },
   workingDays: {
     type: [String],

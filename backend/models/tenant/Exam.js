@@ -32,6 +32,8 @@ const examSchema = new mongoose.Schema({
     maxPercentage: { type: Number },
     remarks: { type: String }
   }],
+  admitCardsReleased: { type: Boolean, default: false }, // families can download them
+  admitCardNote: { type: String, trim: true, maxlength: 500 },
   isResultPublished: { type: Boolean, default: false },
   publishedAt: { type: Date },
   status: {

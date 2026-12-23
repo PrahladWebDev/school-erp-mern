@@ -11,6 +11,9 @@ const {
 } = require('./Misc');
 const NotificationModel = require('./Notification');
 const {
+  TicketModel, VisitorModel, GatePassModel, FinalReportModel, CoScholasticModel
+} = require('./FrontDesk');
+const {
   EnquiryModel, CalendarModel, BookModel, BookIssueModel, TransportRouteModel, ReceiptModel
 } = require('./Operations');
 
@@ -41,7 +44,12 @@ const getTenantModels = (connection) => {
     Book: BookModel(connection),
     BookIssue: BookIssueModel(connection),
     TransportRoute: TransportRouteModel(connection),
-    Receipt: ReceiptModel(connection)
+    Receipt: ReceiptModel(connection),
+    Ticket: TicketModel(connection),
+    Visitor: VisitorModel(connection),
+    GatePass: GatePassModel(connection),
+    FinalReport: FinalReportModel(connection),
+    CoScholastic: CoScholasticModel(connection)
   };
 };
 

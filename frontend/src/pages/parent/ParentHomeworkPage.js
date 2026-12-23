@@ -39,8 +39,8 @@ export default function ParentHomeworkPage() {
                 return (
                   <tr key={hw._id}>
                     <td style={{ fontWeight: 500 }}>{hw.subject}</td>
-                    <td>{hw.title}</td>
-                    <td style={{ minWidth: 180, whiteSpace: 'pre-wrap', color: 'var(--gray-500)' }}>{hw.description || '—'}{hw.attachments?.map(a => <div key={a.url}><a href={a.url} target="_blank" rel="noreferrer">📎 {a.name}</a></div>)}</td>
+                    <td translate="no">{hw.title}</td>
+                    <td translate="no" style={{ minWidth: 180, whiteSpace: 'pre-wrap', color: 'var(--gray-500)' }}>{hw.description || '—'}{hw.attachments?.map(a => <div key={a.url}><a href={a.url} target="_blank" rel="noreferrer">📎 {a.name}</a></div>)}</td>
                     <td style={{ color: overdue ? 'var(--danger)' : undefined }}>{fmtDate(hw.dueDate)}{overdue ? ' ⚠️' : ''}</td>
                     <td><span className={`badge badge-${hw.status === 'active' ? 'success' : 'gray'}`}>{hw.status}</span></td>
                   </tr>

@@ -5,6 +5,8 @@ const School = require('../models/global/School');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
 const { uploadSchoolLogo } = require('../config/cloudinary');
 const AppError = require('../utils/AppError');
+const billing = require('../controllers/billingController');
+const { createKey } = require('../controllers/deviceController');
 const AuditLog = require('../models/global/AuditLog');
 const auditMiddleware = require('../middleware/auditMiddleware');
 const { paginate, pageInfo, searchRegex } = require('../utils/helpers');
@@ -25,7 +27,7 @@ router.put('/my-school', restrictTo('school_admin', 'super_admin'), async (req, 
     const allowed = [
       'name', 'email', 'phone', 'website', 'address', 'type', 'medium', 'board', 'workingDays', 'primaryColor', 'secondaryColor',
       'currentAcademicYear', 'shortName', 'academicStartMonth', 'principalName', 'affiliationNumber', 'udiseCode',
-      'feeSettings', 'libraryFinePerDay', 'libraryLoanDays', 'onlineAdmissionsOpen'
+      'feeSettings', 'libraryFinePerDay', 'libraryLoanDays', 'onlineAdmissionsOpen', 'lateAfter'
     ];
     const year = req.body.currentAcademicYear;
     if (year !== undefined && (!/^\d{4}-\d{4}$/.test(year) || Number(year.slice(5)) !== Number(year.slice(0, 4)) + 1)) {
@@ -47,6 +49,11 @@ router.post('/my-school/logo', restrictTo('school_admin','super_admin'), uploadS
     res.json({ success: true, message: 'Logo updated', data: { logo: school.logo } });
   } catch (err) { next(err); }
 });
+
+// Subscription: open even when the school is locked, so the admin can see why
+router.get('/my-subscription', restrictTo('school_admin'), billing.getMySubscription);
+router.get('/invoices/:number', restrictTo('school_admin'), billing.getInvoicePdf);
+router.post('/device-key', restrictTo('school_admin'), createKey);
 
 // Who changed what in this school
 router.get('/activity-log', restrictTo('school_admin'), async (req, res, next) => {

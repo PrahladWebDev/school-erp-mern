@@ -191,6 +191,19 @@ node utils/findLostSchoolData.js link SCHOOLCODE DBNAME   # reconnect
 
 ---
 
+## Subscriptions
+
+- Schools that existed before billing have no end date and never lock. Set one on Super Admin → Billing.
+- New schools get a 30-day trial.
+- After the end date there are 7 grace days, then all logins of that school are locked. No data is deleted.
+
+## Hindi
+
+- Screens: `frontend/src/utils/hi.js` holds the translations, one line each.
+- PDFs: Noto Sans Devanagari is bundled in `backend/assets/fonts` (SIL Open Font License).
+
+---
+
 ## Monitoring & Logs
 
 ```bash

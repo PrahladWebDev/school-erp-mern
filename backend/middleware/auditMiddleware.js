@@ -20,7 +20,8 @@ const getModuleFromPath = (path) => {
     'classes': 'class', 'timetable': 'timetable', 'leaves': 'leave',
     'scholarships': 'scholarship', 'reports': 'report', 'auth': 'auth',
     'schools': 'school', 'super-admin': 'user', 'notifications': 'notification',
-    'enquiries': 'admission', 'calendar': 'calendar', 'library': 'library', 'transport': 'transport'
+    'enquiries': 'admission', 'calendar': 'calendar', 'library': 'library', 'transport': 'transport',
+    'helpdesk': 'helpdesk', 'front-desk': 'front_desk', 'final-reports': 'exam', 'staff-users': 'user'
   };
   return moduleMap[(segments[1] || '').split('?')[0]] || segments[1] || 'unknown';
 };

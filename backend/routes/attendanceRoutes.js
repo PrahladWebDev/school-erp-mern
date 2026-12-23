@@ -14,6 +14,8 @@ router.use(protect, schoolBoundary);
 router.get('/student/:studentId', ctrl.getStudentAttendance); // students/parents: own only
 router.get('/today-summary', staff, ctrl.getTodaySummary);
 router.get('/monthly-report', staff, ctrl.getMonthlyReport);
+router.post('/scan', restrictTo(...STAFF_ROLES, 'receptionist'), ctrl.scan);
+router.post('/scan/finish', restrictTo(...ADMIN_ROLES, 'receptionist'), ctrl.finishScan);
 router.get('/teacher', admin, ctrl.getTeacherAttendance);
 router.post('/teacher', admin, ctrl.markTeacherAttendance);
 router.get('/', staff, ctrl.getAttendance);

@@ -237,9 +237,10 @@ const deleteSalaryRecord = async (req, res, next) => {
 
 const getPayslip = async (req, res, next) => {
   try {
-    if (!isAdmin(req.user) && String(req.user.profileId) !== req.params.id) return next(new AppError('You can only view your own payslip.', 403));
+    const pays = isAdmin(req.user) || req.user.role === 'accountant';
+    if (!pays && String(req.user.profileId) !== req.params.id) return next(new AppError('You can only view your own payslip.', 403));
     const { teacher, record } = await findRecord(req);
-    if (!isAdmin(req.user) && record.status !== 'paid') return next(new AppError('Payslip is not ready yet', 404));
+    if (!pays && record.status !== 'paid') return next(new AppError('Payslip is not ready yet', 404));
     const pdf = await pdfService.generatePayslip({ school: req.school, teacher, record });
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="payslip-${teacher.employeeId}-${record.month}.pdf"` });
     res.send(pdf);

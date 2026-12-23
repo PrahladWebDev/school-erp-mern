@@ -72,7 +72,7 @@ export default function CalendarPage() {
       <Card title="This month" className="mt-4">
         {!events.length ? <p style={{ color: 'var(--gray-500)', margin: 0 }}>Nothing planned.</p> : events.map(e => (
           <div key={e._id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
-            <div><strong>{e.title}</strong> <span className={`badge badge-${COLOR[e.type]}`}>{e.type}</span>
+            <div><strong translate="no">{e.title}</strong> <span className={`badge badge-${COLOR[e.type]}`}>{e.type}</span>
               <div style={{ fontSize: '0.8rem', color: 'var(--gray-500)' }}>{fmtDate(e.startDate)}{dateInput(e.endDate) !== dateInput(e.startDate) && ` to ${fmtDate(e.endDate)}`}{e.description && ` · ${e.description}`}</div></div>
             {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => edit(e)}>Edit</button>}
           </div>

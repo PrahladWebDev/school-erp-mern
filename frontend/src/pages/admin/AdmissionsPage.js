@@ -14,7 +14,8 @@ const BLANK = { studentName: '', gender: '', dateOfBirth: '', classSought: '', p
 
 export default function AdmissionsPage() {
   const navigate = useNavigate();
-  const { school } = useSelector(s => s.auth);
+  const { school, user } = useSelector(s => s.auth);
+  const isAdmin = user?.role === 'school_admin';
   const [filters, setFilters] = useState({ status: '', search: '', due: '', page: 1 });
   const [data, setData] = useState({ enquiries: [], counts: {}, pagination: {} });
   const [loading, setLoading] = useState(true);
@@ -73,7 +74,7 @@ export default function AdmissionsPage() {
                 <td><div className="row-actions">
                   <button className="btn btn-ghost btn-sm" onClick={() => open(e)}>Open</button>
                   {e.status === 'admitted'
-                    ? e.studentId && <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/students/${e.studentId}`)}>Student</button>
+                    ? isAdmin && e.studentId && <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/students/${e.studentId}`)}>Student</button>
                     : <button className="btn btn-primary btn-sm" onClick={() => navigate(`/admin/students/add?enquiry=${e._id}`)}>Admit</button>}
                 </div></td>
               </tr>

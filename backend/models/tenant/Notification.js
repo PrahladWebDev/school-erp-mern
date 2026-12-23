@@ -15,7 +15,8 @@ const notificationSchema = new mongoose.Schema({
     type: String,
     enum: [
       'notice', 'homework', 'leave', 'fees', 'exam',
-      'attendance', 'timetable', 'scholarship', 'admission', 'library', 'general'
+      'attendance', 'timetable', 'scholarship', 'admission', 'library',
+      'helpdesk', 'gatepass', 'general'
     ],
     default: 'general'
   },
@@ -29,7 +30,7 @@ const notificationSchema = new mongoose.Schema({
   // school) will see the notification.
   recipientRoles: {
     type: [String],
-    enum: ['school_admin', 'teacher', 'parent', 'student'],
+    enum: ['school_admin', 'teacher', 'parent', 'student', 'accountant', 'librarian', 'receptionist', 'transport_manager'],
     default: []
   },
 

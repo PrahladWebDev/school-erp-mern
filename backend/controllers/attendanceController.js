@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { markByCode } = require('../services/scanService');
 const AppError = require('../utils/AppError');
 const { notify, resolveStudentRecipients } = require('../services/notificationService');
 const { assertStudentAccess } = require('../utils/access');
@@ -232,7 +233,57 @@ const getTeacherAttendance = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// ─── CARD SCAN ────────────────────────────────────────────────────────────────
+const scan = async (req, res, next) => {
+  try {
+    const result = await markByCode({
+      tenantDb: req.tenantDb, school: req.school, code: req.body.code,
+      by: { id: req.user.profileId || req.user._id, name: req.user.name, role: req.user.role }
+    });
+    res.json({ success: true, message: `${result.name}: ${result.already ? 'already marked' : result.checkOut ? 'checked out' : result.status}`, data: result });
+  } catch (err) { next(err); }
+};
+
+// Everyone not scanned becomes absent (or on leave), and their parents are told
+const finishScan = async (req, res, next) => {
+  try {
+    const { Attendance, Student } = req.tenantDb;
+    const day = await checkDay(req.tenantDb, todayKey());
+    const academicYear = req.school.currentAcademicYear;
+    const filter = { status: 'active', academicYear, ...(req.body.classId && { class: req.body.classId }) };
+    const students = await Student.find(filter).select('class section').lean();
+    const leave = new Set((await onLeave(req.tenantDb, 'student', day)).map(String));
+    const groups = {};
+    students.forEach(s => { (groups[`${s.class}|${s.section || ''}`] ||= []).push(s); });
+
+    const absent = [];
+    let onLeaveCount = 0;
+    for (const [key, list] of Object.entries(groups)) {
+      const [classId, section] = key.split('|');
+      const where = { classId, date: day, section: section || { $in: [null, ''] } };
+      const reg = await Attendance.findOne(where).lean();
+      if (!reg && !req.body.classId) continue; // nobody of this class was scanned: leave it for the teacher
+      const seen = new Set((reg?.records || []).map(r => String(r.studentId)));
+      const rest = list.filter(s => !seen.has(String(s._id))).map(s => ({ studentId: s._id, status: leave.has(String(s._id)) ? 'leave' : 'absent' }));
+      if (!rest.length) continue;
+      const by = { markedBy: req.user.profileId || req.user._id, markedByName: req.user.name, markedByRole: req.user.role, markedAt: new Date() };
+      if (reg) await Attendance.updateOne({ _id: reg._id }, { $push: { records: { $each: rest } }, $set: by });
+      else await Attendance.create({ classId, date: day, academicYear, ...(section && { section }), records: rest, ...by });
+      rest.forEach(r => { if (r.status === 'absent') absent.push(r.studentId); else onLeaveCount++; });
+    }
+    if (absent.length) {
+      await notify(req.tenantDb, {
+        title: 'Attendance: Absent', message: `Your ward was marked absent on ${fmtDay(day)}.`, type: 'attendance',
+        recipientIds: await resolveStudentRecipients(req.tenantDb, absent, { students: false, guardians: true }),
+        createdBy: req.user._id, createdByName: req.user.name, schoolId: req.schoolId
+      });
+    }
+    res.json({ success: true, message: `${absent.length} marked absent${onLeaveCount ? `, ${onLeaveCount} on leave` : ''}`, data: { absent: absent.length, onLeave: onLeaveCount } });
+  } catch (err) { next(err); }
+};
+
 module.exports = {
+  scan, finishScan,
   markAttendance, getAttendance, getStudentAttendance, getMonthlyReport, buildMonthly,
   getTodaySummary, markTeacherAttendance, getTeacherAttendance
 };

@@ -74,7 +74,7 @@ export default function TeacherHomeworkPage() {
                 {homeworks.map(hw => (
                   <tr key={hw._id}>
                     <td style={{ fontWeight: 500 }}>{hw.subject}</td>
-                    <td>{hw.title}</td>
+                    <td translate="no">{hw.title}</td>
                     <td>{hw.classId?.name || '—'}{hw.section ? ` - ${hw.section}` : ''}</td>
                     <td>{new Date(hw.dueDate).toLocaleDateString('en-IN')}</td>
                     <td><span className={`badge badge-${hw.status === 'active' ? 'success' : 'gray'}`}>{hw.status}</span></td>

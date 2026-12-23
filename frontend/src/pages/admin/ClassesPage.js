@@ -68,7 +68,7 @@ export default function ClassesPage() {
         <div className="page-header-left"><h1>Classes</h1><p>{classes.length} classes in {year}</p></div>
         <div className="row-actions">
           <select className="form-select" style={{ width: 150 }} aria-label="Academic year" value={year} onChange={e => setYear(e.target.value)}>
-            {yearList.map(y => <option key={y}>{y}</option>)}
+            {yearList.map(y => <option key={y} value={y}>{y}</option>)}
           </select>
           <button className="btn btn-outline" disabled={!classes.length} onClick={rollover}>Copy to Another Year</button>
           <button className="btn btn-primary" onClick={() => setForm({ name: '', sections: 'A', capacity: 50, classTeacher: '', subjects: [blankSubject()] })}>+ Add Class</button>

@@ -2,15 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, Link } from 'react-router-dom';
 import { loginUser, clearError } from '../../store/slices/authSlice';
+import LangSwitch from '../../components/common/LangSwitch';
+import { homePath } from '../../utils/roles';
 import toast from 'react-hot-toast';
-
-const ROLE_REDIRECTS = {
-  super_admin:  '/super-admin/dashboard',
-  school_admin: '/admin/dashboard',
-  teacher:      '/teacher/dashboard',
-  parent:       '/parent/dashboard',
-  student:      '/student/dashboard',
-};
 
 // Demo logins show only when REACT_APP_SHOW_DEMO=true. Remove that line from
 // .env.production before a real school uses this site. The super admin is never listed.
@@ -49,7 +43,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated && user) {
-      navigate(ROLE_REDIRECTS[user.role] || '/dashboard', { replace: true });
+      navigate(homePath(user.role), { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
 
@@ -113,6 +107,7 @@ export default function LoginPage() {
           }}>
             ← Back to home
           </Link>
+          <div style={{ float: 'right' }}><LangSwitch /></div>
 
           <div style={{ textAlign: 'center', marginBottom: 36 }}>
             <div style={{
@@ -197,7 +192,7 @@ export default function LoginPage() {
                     <div style={{ fontSize: '0.78rem', fontWeight: 700, color: acc.color }}>{acc.label}</div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--gray-400)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{acc.email}</div>
                   </div>
-                  <div style={{ marginLeft: 'auto', fontSize: '0.65rem', color: 'var(--gray-300)', fontFamily: 'monospace', flexShrink: 0 }}>
+                  <div style={{ marginLeft: 'auto', fontSize: '0.65rem', color: 'var(--gray-300)', fontFamily: 'monospace', flexShrink: 0 }} translate="no">
                     {acc.password}
                   </div>
                 </button>

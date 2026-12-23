@@ -10,4 +10,6 @@ router.get('/school-admin', restrictTo('super_admin', 'school_admin'), ctrl.getS
 router.get('/teacher', restrictTo('teacher'), ctrl.getTeacherDashboard);
 router.get('/student', restrictTo('student'), ctrl.getStudentDashboard);
 
+router.get('/office', restrictTo('accountant', 'librarian', 'receptionist', 'transport_manager'), ctrl.getOfficeDashboard);
+
 module.exports = router;

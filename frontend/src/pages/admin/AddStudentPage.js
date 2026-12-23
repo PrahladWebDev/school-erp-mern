@@ -14,7 +14,9 @@ export default function AddStudentPage() {
   const [searchParams] = useSearchParams();
   const enquiryId = searchParams.get('enquiry');
   const [loading, setLoading] = useState(!!(id || enquiryId));
-  const { school } = useSelector(s => s.auth);
+  const { school, user } = useSelector(s => s.auth);
+  // The receptionist admits students but cannot open the student page
+  const after = (studentId) => (user?.role === 'school_admin' ? `/admin/students/${studentId}` : '/admin/admissions');
   const [classes, setClasses] = useState([]);
   const [saving, setSaving] = useState(false);
   const [credsModal, setCredsModal] = useState(null);
@@ -111,7 +113,7 @@ export default function AddStudentPage() {
 
       toast.success(id ? 'Student updated' : `Student admitted! Admission No: ${student.admissionNumber}`);
       if (loginCredentials.length || warnings.length) setCredsModal({ creds: loginCredentials, warnings, studentId: student._id });
-      else navigate(`/admin/students/${student._id}`);
+      else navigate(after(student._id));
     } catch (err) { toast.error(errMsg(err, 'Failed to save student')); }
     finally { setSaving(false); }
   };
@@ -185,13 +187,13 @@ export default function AddStudentPage() {
               <div className="form-group">
                 <label className="form-label">Blood Group</label>
                 <select className="form-select" value={form.bloodGroup} onChange={e => set('bloodGroup',e.target.value)}>
-                  {['A+','A-','B+','B-','O+','O-','AB+','AB-','Unknown'].map(b => <option key={b}>{b}</option>)}
+                  {['A+','A-','B+','B-','O+','O-','AB+','AB-','Unknown'].map(b => <option key={b} value={b}>{b}</option>)}
                 </select>
               </div>
               <div className="form-group">
                 <label className="form-label">Category</label>
                 <select className="form-select" value={form.category} onChange={e => set('category',e.target.value)}>
-                  {['General','OBC','SC','ST','NT','Other'].map(c => <option key={c}>{c}</option>)}
+                  {['General','OBC','SC','ST','NT','Other'].map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               {field('Aadhaar Number','aadharNumber','text',false,'12-digit number')}
@@ -307,7 +309,7 @@ export default function AddStudentPage() {
       </form>
 
       <CredentialsModal creds={credsModal?.creds} warnings={credsModal?.warnings} title={id ? 'Student updated' : '✅ Student admitted'}
-        onClose={() => navigate(`/admin/students/${credsModal.studentId}`)} />
+        onClose={() => navigate(after(credsModal.studentId))} />
     </div>
   );
 }

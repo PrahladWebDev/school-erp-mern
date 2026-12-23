@@ -13,6 +13,10 @@ const ROLE_OPTIONS = [
   { key: 'teacher', label: 'Teachers' },
   { key: 'parent', label: 'Parents' },
   { key: 'student', label: 'Students' },
+  { key: 'accountant', label: 'Accountants' },
+  { key: 'librarian', label: 'Librarians' },
+  { key: 'receptionist', label: 'Receptionists' },
+  { key: 'transport_manager', label: 'Transport Managers' },
 ];
 
 export default function NotificationsPage() {

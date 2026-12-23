@@ -6,6 +6,8 @@ const User = require('../models/global/User');
 const AuditLog = require('../models/global/AuditLog');
 const AppError = require('../utils/AppError');
 const { logger } = require('../utils/logger');
+const { Plan } = require('../models/global/Billing');
+const { addDays, todayKey } = require('../utils/dates');
 const { searchRegex } = require('../utils/helpers');
 const {  buildTenantDbUri } = require('../config/database');
 
@@ -33,6 +35,8 @@ const createSchool = async (req, res, next) => {
     const dbName = `school_${schoolCode.toLowerCase()}_${Date.now()}`;
    const dbUri = buildTenantDbUri(dbName);
 
+    const plan = (await Plan.all()).find(p => p._id === (subscriptionPlan || 'basic'));
+
     // Create school record
     // Two schools may have the same name, but slugs must differ
     const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'school';
@@ -49,8 +53,9 @@ const createSchool = async (req, res, next) => {
       ...(logo?.url ? { logo } : {}),
       subscription: {
         planName: subscriptionPlan || 'basic',
-        maxStudents: 500,
-        maxTeachers: 50
+        maxStudents: plan.maxStudents,
+        maxTeachers: plan.maxTeachers,
+        endDate: addDays(todayKey(), 30) // 30-day trial; renew it on the Billing page
       }
     });
 

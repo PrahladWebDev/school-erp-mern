@@ -1,6 +1,7 @@
 'use strict';
 
-const PDFDocument = require('pdfkit');
+const path = require('path');
+const PDFKit = require('pdfkit');
 const QRCode = require('qrcode');
 const { fmtDay, fmtMoment } = require('../utils/dates');
 const { fullName } = require('../utils/helpers');
@@ -8,6 +9,26 @@ const { fullName } = require('../utils/helpers');
 // The built-in PDF fonts have no rupee sign, so amounts are printed as "Rs."
 const rs = (n) => `Rs. ${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const upper = (v) => String(v || '-').replace(/_/g, ' ').toUpperCase();
+
+// Helvetica has no Hindi letters. Any text containing Devanagari is drawn with
+// the bundled Noto Sans instead, in the same weight, so every PDF prints Hindi
+// names correctly without each function having to think about it.
+const HINDI = /[\u0900-\u097F]/;
+const FONT_DIR = path.join(__dirname, '../assets/fonts');
+class PDFDocument extends PDFKit {
+  font(src, ...rest) {
+    if (typeof src === 'string' && src.startsWith('Helvetica')) this.latinFont = src;
+    return super.font(src, ...rest);
+  }
+  text(value, ...rest) {
+    if (typeof value !== 'string' || !HINDI.test(value)) return super.text(value, ...rest);
+    const latin = this.latinFont || 'Helvetica';
+    super.font(path.join(FONT_DIR, latin.includes('Bold') ? 'NotoSansDevanagari-Bold.ttf' : 'NotoSansDevanagari-Regular.ttf'));
+    super.text(value, ...rest);
+    super.font(latin);
+    return this;
+  }
+}
 
 // Load an image so pdfkit can place it. Resolves to null on any problem.
 const fetchImage = (url) => new Promise((resolve) => {
@@ -292,7 +313,7 @@ const generateAttendanceSheet = async ({ school, className, section, month, repo
 
 // ─── Number to words (simple) ──────────────────────────────────────────────────
 const numberToWords = (num) => {
-  if (num === 0) return 'Zero';
+  if (num === 0) return 'Rupees Zero';
   const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
     'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
   const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
@@ -538,7 +559,176 @@ const generatePayslip = async ({ school, teacher, record }) => {
   return bufferPromise;
 };
 
+// ─── Admit cards: two on a page ───────────────────────────────────────────────
+const generateAdmitCards = async ({ school, exam, students }) => {
+  const doc = createDoc({ margin: 24 });
+  const bufferPromise = bufferFromDoc(doc);
+  const X = 28, W = doc.page.width - 56;
+  const subjects = [...exam.subjects].sort((a, b) => (a.examDate || 0) - (b.examDate || 0) || String(a.startTime || '').localeCompare(b.startTime || ''));
+  // Long timetables get a page each
+  const perPage = subjects.length > 9 ? 1 : 2;
+  const H = perPage === 2 ? 384 : 770;
+
+  for (const [i, s] of students.entries()) {
+    if (i && i % perPage === 0) doc.addPage();
+    const top = 26 + (i % perPage) * (H + 12);
+    doc.lineWidth(1).rect(X, top, W, H).stroke('#1a56db');
+    doc.fontSize(14).fillColor('#1a56db').font('Helvetica-Bold').text(school.name, X + 10, top + 10, { width: W - 20, align: 'center', height: 18, ellipsis: true });
+    const addr = school.address || {};
+    doc.fontSize(8).fillColor('#555').font('Helvetica').text([addr.line1, addr.village, addr.district, addr.state, addr.pincode].filter(Boolean).join(', '), X + 10, top + 28, { width: W - 20, align: 'center', height: 11, ellipsis: true });
+    doc.rect(X, top + 42, W, 20).fill('#1a56db');
+    doc.fontSize(10).fillColor('#fff').font('Helvetica-Bold').text(`ADMIT CARD - ${exam.name} (${exam.academicYear})`, X + 10, top + 47, { width: W - 20, align: 'center', height: 13, ellipsis: true });
+
+    const g = (rel) => s.guardians?.find(x => x.relation === rel)?.name;
+    const info = [
+      ['Name', fullName(s)], ['Class', [exam.className, s.section].filter(Boolean).join(' - ')], ['Roll No', s.rollNumber],
+      ['Admission No', s.admissionNumber], ['Date of Birth', fmtDay(s.dateOfBirth)], ["Parent's Name", g('father') || g('mother') || g('guardian')]
+    ];
+    info.forEach(([k, v], n) => {
+      const x = X + 12 + (n % 2) * 205, y = top + 72 + Math.floor(n / 2) * 24;
+      doc.fontSize(7).fillColor('#666').font('Helvetica').text(k, x, y);
+      doc.fontSize(9).fillColor('#000').font('Helvetica-Bold').text(String(v || '-'), x, y + 9, { width: 198, height: 13, ellipsis: true });
+    });
+    const px = X + W - 128;
+    doc.lineWidth(0.5).rect(px, top + 70, 56, 68).stroke('#999');
+    const photo = await fetchImage(s.photo?.url);
+    let drawn = false;
+    if (photo) { try { doc.image(photo, px + 1, top + 71, { fit: [54, 66], align: 'center', valign: 'center' }); drawn = true; } catch { /* unsupported image */ } }
+    if (!drawn) doc.fontSize(7).fillColor('#999').font('Helvetica').text('Photo', px, top + 100, { width: 56, align: 'center' });
+    doc.image(await QRCode.toBuffer(String(s.admissionNumber), { margin: 0, width: 180 }), px + 64, top + 72, { width: 52 });
+
+    let y = top + 150;
+    const cols = [['Subject', 0, 200], ['Date', 200, 110], ['Time', 310, 70], ['Max Marks', 380, 60], ['Invigilator', 440, W - 464]];
+    doc.rect(X + 12, y, W - 24, 16).fill('#e8f0fe');
+    cols.forEach(([t, cx, w]) => doc.fontSize(8).fillColor('#1a56db').font('Helvetica-Bold').text(t, X + 18 + cx, y + 4, { width: w - 6, height: 10, ellipsis: true }));
+    y += 16;
+    subjects.forEach(sub => {
+      doc.lineWidth(0.4).rect(X + 12, y, W - 24, 16).stroke('#ddd');
+      [sub.subjectName, sub.examDate ? fmtDay(sub.examDate) : 'To be announced', sub.startTime || '-', sub.maxMarks, ''].forEach((v, c) =>
+        doc.fontSize(8.5).fillColor('#000').font('Helvetica').text(String(v), X + 18 + cols[c][1], y + 4, { width: cols[c][2] - 6, height: 11, ellipsis: true }));
+      y += 16;
+    });
+    doc.fontSize(7.5).fillColor('#444').font('Helvetica')
+      .text(exam.admitCardNote || 'Bring this card to every exam. Reach 15 minutes early. Phones and other electronic devices are not allowed.', X + 12, y + 7, { width: W - 24, height: 30, ellipsis: true });
+    const sy = top + H - 22;
+    doc.moveTo(X + 20, sy).lineTo(X + 140, sy).moveTo(X + W - 150, sy).lineTo(X + W - 20, sy).stroke('#999');
+    doc.fontSize(7.5).fillColor('#555').text('Student Signature', X + 20, sy + 4, { width: 120, align: 'center' });
+    doc.text(school.principalName ? `${school.principalName}, Principal` : 'Principal', X + W - 160, sy + 4, { width: 150, align: 'center', height: 10, ellipsis: true });
+  }
+  doc.end();
+  return bufferPromise;
+};
+
+// ─── Final report card: one page for each student ─────────────────────────────
+const generateFinalReportCards = async ({ school, className, academicYear, config, exams, rows, attendance }) => {
+  const doc = createDoc();
+  const bufferPromise = bufferFromDoc(doc);
+  const X = 30, W = doc.page.width - 60;
+
+  rows.forEach((r, i) => {
+    if (i) doc.addPage();
+    let y = drawSchoolHeader(doc, school, `FINAL REPORT CARD ${academicYear}`) + 6;
+    const a = attendance.get(String(r.studentId));
+    y = infoRows(doc, y, [
+      ['Student Name', r.name, 'Admission No', r.admissionNumber],
+      ['Class', [className, r.section].filter(Boolean).join(' - '), 'Roll No', r.rollNumber],
+      ["Father's Name", r.fatherName, 'Date of Birth', fmtDay(r.dateOfBirth)],
+      ["Mother's Name", r.motherName, 'Attendance', a ? `${a.present} of ${a.total} days` : '-']
+    ]) + 14;
+
+    const tail = [['Total /100', 58], ['Grade', 42]];
+    const NAME = 130;
+    const each = (W - NAME - 100) / exams.length;
+    const cell = (t, x, w, o = {}) => doc.fontSize(o.size || 8).fillColor(o.color || '#000').font(o.bold ? 'Helvetica-Bold' : 'Helvetica')
+      .text(String(t), x + 3, y + (o.dy || 6), { width: w - 6, align: o.align || 'center', height: o.h || 11, ellipsis: true });
+    doc.rect(X, y, W, 28).fill('#1a56db');
+    cell('Subject', X, NAME, { color: '#fff', bold: true, align: 'left', dy: 10 });
+    exams.forEach((e, n) => {
+      cell(e.name, X + NAME + n * each, each, { color: '#fff', bold: true, size: 7.5, dy: 5 });
+      cell(`Weight ${e.weight}%`, X + NAME + n * each, each, { color: '#dbeafe', size: 6.5, dy: 16 });
+    });
+    let tx = X + NAME + exams.length * each;
+    tail.forEach(([t, w]) => { cell(t, tx, w, { color: '#fff', bold: true, size: 7.5, dy: 10 }); tx += w; });
+    y += 28;
+    r.subjects.forEach((s, n) => {
+      if (y > doc.page.height - 120) { doc.addPage(); y = 40; }
+      doc.lineWidth(0.5).rect(X, y, W, 20).fillAndStroke(n % 2 ? '#ffffff' : '#f9fafb', '#ddd');
+      cell(s.subjectName, X, NAME, { align: 'left' });
+      exams.forEach((e, k) => cell(s.parts[String(e.examId)] ?? '-', X + NAME + k * each, each));
+      cell(s.total, X + NAME + exams.length * each, 58, { bold: true, color: s.passed ? '#000' : '#dc2626' });
+      cell(s.grade, X + NAME + exams.length * each + 58, 42, { bold: true });
+      y += 20;
+    });
+    y += 10;
+    doc.rect(X, y, W, 26).fillAndStroke('#e8f0fe', '#1a56db');
+    [`Percentage: ${r.percentage}%`, `Grade: ${r.grade || '-'}`, `Rank: ${r.rank || '-'}`, `Result: ${upper(r.result)}`].forEach((t, n) =>
+      doc.fontSize(10).fillColor('#1a56db').font('Helvetica-Bold').text(t, X + 10 + n * (W / 4), y + 8, { width: W / 4 - 12 }));
+    y += 40;
+
+    if (config.areas.length) {
+      doc.fontSize(9).fillColor('#333').font('Helvetica-Bold').text('Co-Scholastic Areas (A to E)', X, y);
+      y += 14;
+      config.areas.forEach((area, n) => {
+        const x = X + (n % 2) * (W / 2), yy = y + Math.floor(n / 2) * 18;
+        doc.lineWidth(0.5).rect(x, yy, W / 2, 18).stroke('#ddd');
+        doc.fontSize(8).fillColor('#333').font('Helvetica').text(area, x + 6, yy + 5, { width: W / 2 - 50, height: 11, ellipsis: true });
+        doc.font('Helvetica-Bold').text(r.coScholastic.find(g => g.area === area)?.grade || '-', x + W / 2 - 40, yy + 5, { width: 34, align: 'center' });
+      });
+      y += Math.ceil(config.areas.length / 2) * 18 + 12;
+    }
+    doc.fontSize(9).fillColor('#333').font('Helvetica-Bold').text("Class Teacher's Remarks:", X, y);
+    doc.font('Helvetica').text(r.remarks || '-', X + 125, y, { width: W - 125, height: 26, ellipsis: true });
+
+    const sy = Math.max(y + 60, doc.page.height - 95);
+    ['Class Teacher', school.principalName ? `${school.principalName}, Principal` : 'Principal', 'Parent / Guardian'].forEach((t, n) => {
+      const x = 40 + n * 180;
+      doc.moveTo(x, sy).lineTo(x + 150, sy).stroke('#999');
+      doc.fontSize(8).fillColor('#555').font('Helvetica').text(t, x, sy + 5, { width: 150, align: 'center', height: 11, ellipsis: true });
+    });
+  });
+  doc.end();
+  return bufferPromise;
+};
+
+// ─── Gate pass slip ───────────────────────────────────────────────────────────
+const generateGatePass = async ({ school, pass }) => {
+  const doc = createDoc();
+  const bufferPromise = bufferFromDoc(doc);
+  let y = drawSchoolHeader(doc, school, `GATE PASS ${pass.passNumber}`) + 10;
+  const left = new Date(pass.leftAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  y = infoRows(doc, y, [
+    ['Student', pass.studentName, 'Admission No', pass.admissionNumber], ['Class', pass.className, 'Left At', left],
+    ['Picked Up By', pass.pickupName, 'Relation', pass.pickupRelation], ['Mobile', pass.pickupMobile, 'Approved By', pass.verifiedBy === 'otp' ? 'Parent OTP' : 'School admin']
+  ]);
+  doc.fontSize(9).fillColor('#333').font('Helvetica').text(`Reason: ${pass.reason}`, 36, y + 12, { width: 520 });
+  doc.moveTo(400, y + 80).lineTo(555, y + 80).stroke('#999');
+  doc.fontSize(8).fillColor('#555').text('Authorised Signatory', 400, y + 85, { width: 155, align: 'center' });
+  doc.end();
+  return bufferPromise;
+};
+
+// ─── Subscription receipt, from the platform to a school ──────────────────────
+const generateSubscriptionInvoice = async ({ school, invoice }) => {
+  const doc = createDoc();
+  const bufferPromise = bufferFromDoc(doc);
+  let y = drawSchoolHeader(doc, { name: process.env.FROM_NAME || 'School ERP' }, 'SUBSCRIPTION RECEIPT') + 10;
+  y = infoRows(doc, y, [
+    ['Receipt No', invoice.invoiceNumber, 'Date', fmtMoment(invoice.createdAt)], ['School', school.name, 'School Code', school.schoolCode],
+    ['Plan', invoice.planName, 'Billing', upper(invoice.cycle)], ['From', fmtDay(invoice.periodStart), 'To', fmtDay(invoice.periodEnd)],
+    ['Payment Mode', upper(invoice.paymentMode), 'Reference', invoice.reference]
+  ]) + 16;
+  doc.rect(30, y, doc.page.width - 60, 30).fillAndStroke('#e8f0fe', '#1a56db');
+  doc.fontSize(12).fillColor('#1a56db').font('Helvetica-Bold').text(`Amount Paid: ${rs(invoice.amount)}`, 40, y + 9);
+  doc.fontSize(9).fillColor('#333').font('Helvetica').text(`${numberToWords(invoice.amount)} Only`, 40, y + 42);
+  doc.end();
+  return bufferPromise;
+};
+
 module.exports = {
+  generateAdmitCards,
+  generateFinalReportCards,
+  generateGatePass,
+  generateSubscriptionInvoice,
   generateCertificate,
   generatePayslip,
   generateFeeReceipt,

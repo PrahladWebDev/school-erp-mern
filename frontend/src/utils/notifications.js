@@ -1,3 +1,5 @@
+import { homePath, isOffice } from './roles';
+
 // Shared metadata + role-aware routing for in-app notifications.
 // Notification documents store a generic `type`; the actual page that type
 // links to differs per role since each role has its own route prefix
@@ -14,6 +16,8 @@ export const NOTIFICATION_TYPE_META = {
   scholarship: { icon: '🎓', label: 'Scholarship', color: 'success' },
   admission:   { icon: '🗂️', label: 'Admission',   color: 'primary' },
   library:     { icon: '📖', label: 'Library',     color: 'info' },
+  helpdesk:    { icon: '💬', label: 'Helpdesk',    color: 'warning' },
+  gatepass:    { icon: '🚪', label: 'Gate Pass',   color: 'danger' },
   general:     { icon: '🔔', label: 'General',     color: 'gray' },
 };
 
@@ -26,19 +30,14 @@ const ROUTE_BY_TYPE = {
   attendance:  { school_admin: '/admin/attendance',  teacher: '/teacher/attendance', parent: '/parent/attendance', student: '/student/attendance' },
   timetable:   { school_admin: '/admin/timetable',   teacher: '/teacher/timetable', parent: '/parent/timetable', student: '/student/timetable' },
   scholarship: { school_admin: '/admin/scholarships' },
-  admission:   { school_admin: '/admin/admissions' },
+  admission:   { school_admin: '/admin/admissions', receptionist: '/admin/admissions' },
+  helpdesk:    { school_admin: '/admin/helpdesk', receptionist: '/admin/helpdesk', parent: '/parent/helpdesk', student: '/student/helpdesk' },
+  gatepass:    { school_admin: '/admin/front-desk', parent: '/parent/notifications' },
   library:     { school_admin: '/admin/library', parent: '/parent/services', student: '/student/services' },
 };
 
-const DASHBOARD_BY_ROLE = {
-  school_admin: '/admin/dashboard',
-  teacher: '/teacher/dashboard',
-  parent: '/parent/dashboard',
-  student: '/student/dashboard',
-};
-
 export function getNotificationLink(type, role) {
-  return (ROUTE_BY_TYPE[type] && ROUTE_BY_TYPE[type][role]) || DASHBOARD_BY_ROLE[role] || '/dashboard';
+  return (ROUTE_BY_TYPE[type] && ROUTE_BY_TYPE[type][role]) || (type === 'notice' && isOffice(role) && '/admin/notices') || homePath(role);
 }
 
 export function timeAgo(dateStr) {

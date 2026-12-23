@@ -3,7 +3,7 @@
 const AppError = require('../utils/AppError');
 const { notify, resolveClassRecipients } = require('../services/notificationService');
 const { refreshOverdue } = require('../services/feeService');
-const { ownStudentIds, assertStudentAccess, isAdmin, isStaff } = require('../utils/access');
+const { ownStudentIds, assertStudentAccess, isAdmin, isStaff, OFFICE_ROLES } = require('../utils/access');
 const { searchRegex, pick, paginate, pageInfo, round2, fullName } = require('../utils/helpers');
 const { dayKey, todayKey, addDays, fmtDay, monthRange, istMomentRange, dayString } = require('../utils/dates');
 
@@ -128,11 +128,11 @@ const noticeBoardController = {
 
       // Map notice "audience" tags onto actual user roles
       const AUDIENCE_ROLE_MAP = {
-        all: ['school_admin', 'teacher', 'parent', 'student'],
+        all: ['school_admin', 'teacher', 'parent', 'student', ...OFFICE_ROLES],
         students: ['student'],
         teachers: ['teacher'],
         parents: ['parent'],
-        staff: ['teacher', 'school_admin']
+        staff: ['teacher', 'school_admin', ...OFFICE_ROLES]
       };
       const roles = new Set();
       (notice.targetAudience || ['all']).forEach(a => (AUDIENCE_ROLE_MAP[a] || []).forEach(r => roles.add(r)));
@@ -184,10 +184,10 @@ const noticeBoardController = {
       if (search?.trim()) and.push({ title: searchRegex(search) });
 
       if (!isAdmin(req.user)) {
-        const mine = { teacher: ['teachers', 'staff'], parent: ['parents'], student: ['students'] }[req.user.role] || [];
+        const mine = { teacher: ['teachers', 'staff'], parent: ['parents'], student: ['students'] }[req.user.role] || ['staff'];
         filter.targetAudience = { $in: [...mine, 'all'] };
         filter.publishDate = { $lt: addDays(today, 1) }; // scheduled notices stay hidden until their day
-        const ids = await ownStudentIds(req);
+        const ids = OFFICE_ROLES.includes(req.user.role) ? null : await ownStudentIds(req);
         if (ids) {
           const classes = await Student.distinct('class', { _id: { $in: ids } });
           and.push({ $or: [{ isAllClasses: { $ne: false } }, { targetClasses: { $in: classes } }] });
@@ -808,6 +808,51 @@ const dashboardController = {
           birthdays: birthdays.map(s => ({ name: fullName(s), className: `${s.class?.name || ''} ${s.section || ''}`.trim() }))
         }
       });
+    } catch (err) { next(err); }
+  },
+
+  // Office staff: only the numbers their own pages already show
+  getOfficeDashboard: async (req, res, next) => {
+    try {
+      const { FeePayment, Expense, Teacher, BookIssue, Book, Enquiry, Visitor, GatePass, Ticket, TransportRoute, Student, NoticeBoard } = req.tenantDb;
+      const today = todayKey();
+      const month = dayString(today).slice(0, 7);
+      const card = (label, value, to, money) => ({ label, value, to, ...(money && { money: true }) });
+      const sum = async (p) => round2((await p)[0]?.t || 0);
+      let cards = [];
+      if (req.user.role === 'accountant') {
+        await refreshOverdue(FeePayment);
+        cards = [
+          card('Fees received today', await sum(FeePayment.aggregate([
+            { $unwind: '$paymentHistory' },
+            { $match: { 'paymentHistory.paymentDate': istMomentRange(today, today), 'paymentHistory.isCancelled': { $ne: true }, 'paymentHistory.isRefund': { $ne: true } } },
+            { $group: { _id: null, t: { $sum: '$paymentHistory.amount' } } }
+          ])), '/admin/fees', true),
+          card('Overdue fees', await sum(FeePayment.aggregate([{ $match: { status: 'overdue' } }, { $group: { _id: null, t: { $sum: '$dueAmount' } } }])), '/admin/fees', true),
+          card('Expenses this month', await sum(Expense.aggregate([{ $match: { month } }, { $group: { _id: null, t: { $sum: '$amount' } } }])), '/admin/accounting', true),
+          card('Salaries to pay', await sum(Teacher.aggregate([{ $unwind: '$salaryRecords' }, { $match: { 'salaryRecords.status': 'pending' } }, { $group: { _id: null, t: { $sum: 1 } } }])), '/admin/payroll')
+        ];
+      } else if (req.user.role === 'librarian') {
+        cards = [
+          card('Books', await Book.countDocuments({ isActive: true }), '/admin/library'),
+          card('Books issued', await BookIssue.countDocuments({ status: 'issued' }), '/admin/library'),
+          card('Overdue books', await BookIssue.countDocuments({ status: 'issued', dueDate: { $lt: today } }), '/admin/library')
+        ];
+      } else if (req.user.role === 'receptionist') {
+        cards = [
+          card('Visitors inside', await Visitor.countDocuments({ checkOut: null }), '/admin/front-desk'),
+          card('Gate passes waiting', await GatePass.countDocuments({ status: 'waiting' }), '/admin/front-desk'),
+          card('Open requests', await Ticket.countDocuments({ status: { $in: ['open', 'in_progress'] } }), '/admin/helpdesk'),
+          card('Admission follow-ups', await Enquiry.countDocuments({ status: { $nin: ['admitted', 'closed'] }, followUpDate: { $lte: today } }), '/admin/admissions')
+        ];
+      } else {
+        cards = [
+          card('Routes', await TransportRoute.countDocuments({ isActive: true }), '/admin/transport'),
+          card('Students using transport', await Student.countDocuments({ status: 'active', 'transport.routeId': { $ne: null } }), '/admin/transport')
+        ];
+      }
+      const notices = await NoticeBoard.find({ isActive: true, targetAudience: { $in: ['staff', 'all'] }, publishDate: { $lt: addDays(today, 1) } }).sort({ publishDate: -1 }).limit(5).select('title publishDate').lean();
+      res.json({ success: true, data: { cards, notices } });
     } catch (err) { next(err); }
   },
 

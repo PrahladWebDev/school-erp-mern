@@ -3,7 +3,7 @@ const router = require('express').Router();
 const { transport: ctrl } = require('../controllers/operationsController');
 const { protect, restrictTo, schoolBoundary } = require('../middleware/authMiddleware');
 
-router.use(protect, schoolBoundary, restrictTo('super_admin', 'school_admin'));
+router.use(protect, schoolBoundary, restrictTo('super_admin', 'school_admin', 'transport_manager'));
 router.get('/', ctrl.list);
 router.post('/', ctrl.create);
 router.delete('/students/:studentId', ctrl.unassign);

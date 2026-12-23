@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutUser } from '../../store/slices/authSlice';
-import { loadAppSettings } from '../../pages/shared/ProfileSettingsPage';
+import { ROLE_COLORS, ROLE_LABELS, roleBase } from '../../utils/roles';
 import toast from 'react-hot-toast';
 
 // ─── Nav configs per role ─────────────────────────────────────────────────────
@@ -11,6 +11,7 @@ const NAV = {
     { section: 'Main', items: [
       { to: '/super-admin/dashboard',    icon: '📊', label: 'Dashboard' },
       { to: '/super-admin/schools',      icon: '🏫', label: 'Schools' },
+      { to: '/super-admin/billing',      icon: '💳', label: 'Billing' },
       { to: '/super-admin/explore-map',  icon: '🗺️', label: 'Explore Map' },
     ]},
     { section: 'Account', items: [
@@ -33,10 +34,12 @@ const NAV = {
     { section: 'Staff', items: [
       { to: '/admin/staff-attendance', icon: '🕘', label: 'Staff Attendance' },
       { to: '/admin/payroll',          icon: '💼', label: 'Payroll' },
+      { to: '/admin/staff-logins',     icon: '🔑', label: 'Staff Logins' },
     ]},
     { section: 'Academic', items: [
       { to: '/admin/timetable',  icon: '📅', label: 'Timetable' },
       { to: '/admin/attendance', icon: '✅', label: 'Attendance' },
+      { to: '/admin/attendance/scan', icon: '📷', label: 'Scan Attendance' },
       { to: '/admin/attendance/report', icon: '📈', label: 'Attendance Report' },
       { to: '/admin/homework',   icon: '📝', label: 'Homework' },
       { to: '/admin/leaves',     icon: '🌿', label: 'Leaves' },
@@ -44,6 +47,7 @@ const NAV = {
     { section: 'Exams & Results', items: [
       { to: '/admin/exams',      icon: '📋', label: 'Exams' },
       { to: '/admin/results',    icon: '🏆', label: 'Results' },
+      { to: '/admin/final-report', icon: '🎖️', label: 'Final Report Card' },
     ]},
     { section: 'Finance', items: [
       { to: '/admin/fees',        icon: '💰', label: 'Fees' },
@@ -53,6 +57,8 @@ const NAV = {
     { section: 'Services', items: [
       { to: '/admin/library',   icon: '📖', label: 'Library' },
       { to: '/admin/transport', icon: '🚌', label: 'Transport' },
+      { to: '/admin/front-desk', icon: '🛎️', label: 'Front Desk' },
+      { to: '/admin/helpdesk',  icon: '💬', label: 'Helpdesk' },
     ]},
     { section: 'Communication', items: [
       { to: '/admin/notices',       icon: '📢', label: 'Notice Board' },
@@ -60,6 +66,7 @@ const NAV = {
     ]},
     { section: 'Settings', items: [
       { to: '/admin/settings', icon: '⚙️', label: 'School Settings' },
+      { to: '/admin/subscription', icon: '💳', label: 'Subscription' },
       { to: '/admin/activity', icon: '🧾', label: 'Activity Log' },
       { to: '/admin/profile',  icon: '👤', label: 'Profile & Settings' },
     ]},
@@ -76,6 +83,7 @@ const NAV = {
     { section: 'Exams', items: [
       { to: '/teacher/exams',   icon: '📋', label: 'Exams' },
       { to: '/teacher/results', icon: '🏆', label: 'Results' },
+      { to: '/teacher/final-report', icon: '🎖️', label: 'Final Report Card' },
     ]},
     { section: 'Other', items: [
       { to: '/teacher/leaves',        icon: '🌿', label: 'Leaves' },
@@ -95,6 +103,7 @@ const NAV = {
       { to: '/parent/timetable',     icon: '📅', label: 'Timetable' },
       { to: '/parent/leaves',        icon: '🌿', label: 'Apply Leave' },
       { to: '/parent/services',      icon: '🚌', label: 'Transport & Library' },
+      { to: '/parent/helpdesk',      icon: '💬', label: 'Helpdesk' },
       { to: '/parent/calendar',      icon: '🗓️', label: 'Calendar' },
       { to: '/parent/notices',       icon: '📢', label: 'Notices' },
       { to: '/parent/notifications', icon: '🔔', label: 'Notifications' },
@@ -111,6 +120,7 @@ const NAV = {
       { to: '/student/timetable',     icon: '📅', label: 'Timetable' },
       { to: '/student/leaves',        icon: '🌿', label: 'Apply Leave' },
       { to: '/student/services',      icon: '🚌', label: 'Transport & Library' },
+      { to: '/student/helpdesk',      icon: '💬', label: 'Helpdesk' },
       { to: '/student/calendar',      icon: '🗓️', label: 'Calendar' },
       { to: '/student/notices',       icon: '📢', label: 'Notices' },
       { to: '/student/notifications', icon: '🔔', label: 'Notifications' },
@@ -119,14 +129,29 @@ const NAV = {
   ],
 };
 
-const ROLE_COLORS = {
-  super_admin: '#f5a623', school_admin: '#16a34a',
-  teacher: '#0284c7', parent: '#7c3aed', student: '#dc2626',
-};
-const ROLE_LABELS = {
-  super_admin: 'Super Admin', school_admin: 'School Admin',
-  teacher: 'Teacher', parent: 'Parent', student: 'Student',
-};
+// Office staff: their own pages, then the ones everybody has
+const office = (...items) => [
+  { section: 'Main', items: [{ to: '/admin/dashboard', icon: '📊', label: 'Dashboard' }, ...items] },
+  { section: 'Other', items: [
+    { to: '/admin/calendar',      icon: '🗓️', label: 'Calendar' },
+    { to: '/admin/notices',       icon: '📢', label: 'Notices' },
+    { to: '/admin/notifications', icon: '🔔', label: 'Notifications' },
+    { to: '/admin/profile',       icon: '👤', label: 'Profile & Settings' },
+  ]},
+];
+NAV.accountant = office(
+  { to: '/admin/fees',       icon: '💰', label: 'Fees' },
+  { to: '/admin/accounting', icon: '📒', label: 'Accounting' },
+  { to: '/admin/payroll',    icon: '💼', label: 'Payroll' }
+);
+NAV.librarian = office({ to: '/admin/library', icon: '📖', label: 'Library' });
+NAV.receptionist = office(
+  { to: '/admin/front-desk',      icon: '🛎️', label: 'Front Desk' },
+  { to: '/admin/attendance/scan', icon: '📷', label: 'Scan Attendance' },
+  { to: '/admin/admissions',      icon: '🗂️', label: 'Admissions' },
+  { to: '/admin/helpdesk',        icon: '💬', label: 'Helpdesk' }
+);
+NAV.transport_manager = office({ to: '/admin/transport', icon: '🚌', label: 'Transport' });
 
 export default function Sidebar({ collapsed, mobileOpen, onClose }) {
   const dispatch = useDispatch();
@@ -137,13 +162,7 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }) {
   const initials = user?.name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'U';
   const schoolName = school?.name || user?.schoolCode || 'School ERP';
 
-  const profilePath = {
-    super_admin:  '/super-admin/profile',
-    school_admin: '/admin/profile',
-    teacher:      '/teacher/profile',
-    parent:       '/parent/profile',
-    student:      '/student/profile',
-  }[user?.role] || '/profile';
+  const profilePath = `${roleBase(user?.role)}/profile`;
 
   const handleLogout = async () => {
     await dispatch(logoutUser());
@@ -161,7 +180,7 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }) {
         }
         {!collapsed && (
           <div className="sidebar-logo-text">
-            <div className="sidebar-logo-name">{schoolName}</div>
+            <div className="sidebar-logo-name" translate="no">{schoolName}</div>
             <div className="sidebar-logo-sub">{school?.currentAcademicYear || 'School ERP'}</div>
           </div>
         )}
@@ -209,7 +228,7 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }) {
             }
             {!collapsed && (
               <div className="sidebar-user-info" style={{ minWidth: 0 }}>
-                <div className="sidebar-user-name">{user?.name}</div>
+                <div className="sidebar-user-name" translate="no">{user?.name}</div>
                 <div className="sidebar-user-role">{ROLE_LABELS[user?.role]}</div>
               </div>
             )}

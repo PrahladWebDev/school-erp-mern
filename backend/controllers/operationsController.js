@@ -5,8 +5,9 @@ const mongoose = require('mongoose');
 const AppError = require('../utils/AppError');
 const School = require('../models/global/School');
 const { notify, resolveStudentRecipients } = require('../services/notificationService');
-const { ownStudentIds, isAdmin } = require('../utils/access');
+const { ownStudentIds, isAdmin, OFFICE_ROLES } = require('../utils/access');
 const { searchRegex, pick, paginate, pageInfo, round2, fullName } = require('../utils/helpers');
+const { subscriptionState } = require('../utils/subscription');
 const { nextSeq, yy } = require('../utils/counter');
 const { dayKey, todayKey, addDays, fmtDay, DAY_MS } = require('../utils/dates');
 const { buildInstalments, studentFields } = require('../services/feeService');
@@ -86,6 +87,7 @@ const publicForm = {
     const { getTenantConnection } = require('../config/database');
     const getTenantModels = require('../models/tenant/index');
     const school = need(await School.findOne({ schoolCode: String(req.params.code).toUpperCase(), status: 'active' }).select('+dbUri').lean(), 'School');
+    if (subscriptionState(school).locked) return next(new AppError('Online admissions are closed. Please contact the school.', 403));
     if (!school.onlineAdmissionsOpen) return next(new AppError('Online admissions are closed. Please contact the school.', 403));
     if (req.body.website) return ok(res, { enquiryNumber: 'OK' }, 'Application received', 201); // hidden field, filled only by bots
     const body = Object.fromEntries(ENQUIRY_FIELDS.map(k => [k, typeof req.body[k] === 'string' ? req.body[k] : undefined]));
@@ -93,7 +95,7 @@ const publicForm = {
     const enquiry = await createEnquiry(tenantDb, school, body, { source: 'website' });
     await notify(tenantDb, {
       title: 'New Online Application', message: `${enquiry.studentName} applied for ${enquiry.classSought}. Mobile: ${enquiry.mobile}`,
-      type: 'admission', recipientRoles: ['school_admin'], relatedId: enquiry._id, schoolId: String(school._id)
+      type: 'admission', recipientRoles: ['school_admin', 'receptionist'], relatedId: enquiry._id, schoolId: String(school._id)
     });
     ok(res, { enquiryNumber: enquiry.enquiryNumber }, 'Application received', 201);
   })
@@ -126,7 +128,7 @@ const calendar = {
       await notify(req.tenantDb, {
         title: `${event.type === 'holiday' ? 'Holiday' : 'Event'}: ${event.title}`,
         message: `${fmtDay(event.startDate)}${same ? '' : ` to ${fmtDay(event.endDate)}`}${event.description ? `. ${event.description}` : ''}`,
-        recipientRoles: ['teacher', 'parent', 'student'], relatedId: event._id,
+        recipientRoles: ['teacher', 'parent', 'student', ...OFFICE_ROLES], relatedId: event._id,
         createdBy: req.user._id, createdByName: req.user.name, schoolId: req.schoolId
       });
     }
@@ -198,9 +200,10 @@ const library = {
     if (overdue === 'true') { filter.status = 'issued'; filter.dueDate = { $lt: today }; }
     if (search?.trim()) { const rx = searchRegex(search); filter.$or = [{ borrowerName: rx }, { bookTitle: rx }, { borrowerCode: rx }, { accessionNumber: rx }]; }
 
-    const ids = await ownStudentIds(req); // families: their own books
+    const manages = isAdmin(req.user) || req.user.role === 'librarian';
+    const ids = manages ? null : await ownStudentIds(req); // families: their own books
     if (ids) filter.borrowerId = { $in: ids };
-    else if (!isAdmin(req.user)) filter.borrowerId = req.user.profileId;
+    else if (!manages) filter.borrowerId = req.user.profileId;
 
     const [issues, total] = await Promise.all([
       BookIssue.find(filter).sort({ status: 1, dueDate: 1 }).skip(skip).limit(limit).lean(), BookIssue.countDocuments(filter)

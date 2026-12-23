@@ -425,6 +425,7 @@ Response includes:
 ## Added Modules
 
 Students and parents can read only their own records on every endpoint.
+Office roles: `accountant` also has the fees, accounting and payroll rows below (not cancel, concession or delete), `librarian` the library, `receptionist` enquiries and new admissions, `transport_manager` transport.
 
 | Endpoint | Who | Use |
 |---|---|---|
@@ -449,3 +450,25 @@ Students and parents can read only their own records on every endpoint.
 | `GET /public/schools/:code`, `POST /public/schools/:code/apply` | Public | Online admission form |
 
 `GET /classes` returns the current session by default. Use `?academicYear=all` for every year.
+
+### Office, front desk and billing
+
+| Endpoint | Who | Use |
+|---|---|---|
+| `GET/POST /staff-users`, `PUT /staff-users/:id`, `POST /staff-users/:id/reset-password` | Admin | Office logins |
+| `GET /dashboard/office` | Office roles | Numbers for their own area |
+| `GET/PUT /final-reports`, `/final-reports/config`, `/final-reports/co-scholastic`, `/final-reports/publish` | Admin, class teacher (grades) | Weighted final report card |
+| `GET /final-reports/cards?classId&studentIds` | Staff | PDF, one page a student |
+| `GET /final-reports/student/:id`, `GET /final-reports/student/:id/:classId` | Own family | Published cards, PDF |
+| `GET/PUT /exams/:id/admit-cards` | Staff / Admin | Dues list, release, instructions |
+| `GET /exams/:id/admit-cards/pdf?studentIds` | Staff, own family | Families: only when released and no fee is overdue |
+| `/helpdesk`, `/helpdesk/:id/messages`, `/helpdesk/:id/status` | Family (own), admin, receptionist | Requests |
+| `/front-desk/visitors`, `/front-desk/gate-passes` | Admin, receptionist | Gate pass: `verify` with the OTP, or `approve` (admin, with a reason) |
+| `POST /attendance/scan` `{ code }`, `POST /attendance/scan/finish` | Staff, receptionist (finish: admin, receptionist) | Admission number or employee ID |
+| `POST /schools/device-key` | Admin | New key for the attendance machine |
+| `POST /public/devices/:schoolCode/attendance` `{ code }` | Machine, header `x-device-key` | Biometric or RFID punch |
+| `GET /schools/my-subscription`, `GET /schools/invoices/:no` | Admin | Works when locked too |
+| `/super-admin/billing`, `/super-admin/billing/plans/:id`, `/super-admin/schools/:id/renew`, `/super-admin/schools/:id/end-date` | Super admin | Plans and renewals |
+
+An expired school gets HTTP 402 on every other endpoint, 7 days after its end date. A school with no end date never expires.
+The Pay buttons on the website are a demo: they call no endpoint.

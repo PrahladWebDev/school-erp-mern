@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Toaster } from 'react-hot-toast';
 import { fetchMe } from './store/slices/authSlice';
+import { canOpen, homePath, isOffice, OFFICE_ROLES } from './utils/roles';
 import { applyTheme, loadAppSettings } from './pages/shared/ProfileSettingsPage';
 
 // Public Pages
@@ -55,6 +56,14 @@ import PayrollPage from './pages/admin/PayrollPage';
 import LibraryPage from './pages/admin/LibraryPage';
 import TransportPage from './pages/admin/TransportPage';
 import ActivityLogPage from './pages/admin/ActivityLogPage';
+import FrontDeskPage from './pages/admin/FrontDeskPage';
+import ScanAttendancePage from './pages/admin/ScanAttendancePage';
+import AdmitCardsPage from './pages/admin/AdmitCardsPage';
+import FinalReportPage from './pages/admin/FinalReportPage';
+import StaffLoginsPage from './pages/admin/StaffLoginsPage';
+import SubscriptionPage from './pages/admin/SubscriptionPage';
+import BillingPage from './pages/admin/BillingPage';
+import OfficeDashboard from './pages/admin/OfficeDashboard';
 
 // Teacher Pages
 import TeacherDashboard from './pages/teacher/TeacherDashboard';
@@ -79,6 +88,7 @@ import CalendarPage from './pages/shared/CalendarPage';
 import {
   FamilyFeesPage, FamilyResultsPage, FamilyTimetablePage, FamilyLeavePage, FamilyServicesPage
 } from './pages/shared/FamilyViews';
+import HelpdeskPage from './pages/shared/HelpdeskPage';
 import NotificationsPage from './pages/shared/NotificationsPage';
 import ProfileSettingsPage from './pages/shared/ProfileSettingsPage';
 import NotFoundPage from './pages/shared/NotFoundPage';
@@ -86,6 +96,7 @@ import NotFoundPage from './pages/shared/NotFoundPage';
 // ─── Auth Guard ────────────────────────────────────────────────────────────────
 const ProtectedRoute = ({ children, roles }) => {
   const { isAuthenticated, user, initialized } = useSelector(s => s.auth);
+  const { pathname } = useLocation();
   // Wait for fetchMe to resolve before making routing decisions
   if (isAuthenticated && !initialized) {
     return (
@@ -99,6 +110,7 @@ const ProtectedRoute = ({ children, roles }) => {
   }
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user?.role)) return <Navigate to="/login" replace />;
+  if (!canOpen(user?.role, pathname)) return <Navigate to={homePath(user.role)} replace />;
   return children;
 };
 
@@ -106,15 +118,11 @@ const ProtectedRoute = ({ children, roles }) => {
 const RootRoute = () => {
   const { isAuthenticated, user } = useSelector(s => s.auth);
   if (!isAuthenticated) return <LandingPage />;
-  const roleMap = {
-    super_admin:  '/super-admin/dashboard',
-    school_admin: '/admin/dashboard',
-    teacher:      '/teacher/dashboard',
-    parent:       '/parent/dashboard',
-    student:      '/student/dashboard',
-  };
-  return <Navigate to={roleMap[user?.role] || '/login'} replace />;
+  return <Navigate to={homePath(user?.role)} replace />;
 };
+
+// Office staff use the same addresses as the admin, with their own simpler pages
+const ByRole = ({ admin, office }) => (isOffice(useSelector(s => s.auth.user?.role)) ? office : admin);
 
 export default function App() {
   const dispatch = useDispatch();
@@ -163,13 +171,14 @@ export default function App() {
           <Route path="schools"        element={<SchoolsList />} />
           <Route path="schools/create" element={<CreateSchool />} />
           <Route path="schools/:id/edit" element={<EditSchoolPage />} />
+          <Route path="billing"        element={<BillingPage />} />
           <Route path="explore-map"    element={<ExploreMapPage />} />
           <Route path="profile"        element={<ProfileSettingsPage />} />
         </Route>
 
-        {/* ── School Admin ── */}
-        <Route path="/admin" element={<ProtectedRoute roles={['school_admin']}><AppLayout /></ProtectedRoute>}>
-          <Route path="dashboard"    element={<SchoolAdminDashboard />} />
+        {/* ── School Admin and office staff (canOpen limits their pages) ── */}
+        <Route path="/admin" element={<ProtectedRoute roles={['school_admin', ...OFFICE_ROLES]}><AppLayout /></ProtectedRoute>}>
+          <Route path="dashboard"    element={<ByRole admin={<SchoolAdminDashboard />} office={<OfficeDashboard />} />} />
           <Route path="students"          element={<StudentsPage />} />
           <Route path="students/add"      element={<AddStudentPage />} />
           <Route path="students/promote"  element={<StudentPromotionPage />} />
@@ -183,21 +192,28 @@ export default function App() {
           <Route path="payroll"      element={<PayrollPage />} />
           <Route path="library"      element={<LibraryPage />} />
           <Route path="transport"    element={<TransportPage />} />
+          <Route path="front-desk"   element={<FrontDeskPage />} />
+          <Route path="helpdesk"     element={<HelpdeskPage />} />
+          <Route path="staff-logins" element={<StaffLoginsPage />} />
+          <Route path="subscription" element={<SubscriptionPage />} />
+          <Route path="final-report" element={<FinalReportPage />} />
           <Route path="activity"     element={<ActivityLogPage />} />
           <Route path="teachers"     element={<TeachersPage />} />
           <Route path="teachers/add" element={<AddTeacherPage />} />
           <Route path="teachers/:id/edit" element={<AddTeacherPage />} />
           <Route path="classes"      element={<ClassesPage />} />
           <Route path="attendance"   element={<AttendancePage />} />
+          <Route path="attendance/scan" element={<ScanAttendancePage />} />
           <Route path="attendance/report" element={<AttendanceReportPage />} />
           <Route path="fees"         element={<FeesPage />} />
           <Route path="fees/collect" element={<FeeCollectionPage />} />
           <Route path="fees/collect/:studentId" element={<FeeCollectionPage />} />
           <Route path="exams"        element={<ExamsPage />} />
+          <Route path="exams/:id/admit-cards" element={<AdmitCardsPage />} />
           <Route path="exams/:id/marks" element={<ExamMarksPage />} />
           <Route path="results"      element={<ResultsPage />} />
           <Route path="homework"     element={<HomeworkPage />} />
-          <Route path="notices"      element={<NoticeBoardPage />} />
+          <Route path="notices"      element={<ByRole admin={<NoticeBoardPage />} office={<NoticesPage />} />} />
           <Route path="timetable"    element={<TimetablePage />} />
           <Route path="leaves"       element={<LeavesPage />} />
           <Route path="accounting"   element={<AccountingPage />} />
@@ -217,6 +233,7 @@ export default function App() {
           <Route path="exams/:id/marks" element={<ExamMarksPage />} />
           <Route path="calendar"      element={<CalendarPage />} />
           <Route path="results"       element={<ResultsPage />} />
+          <Route path="final-report"  element={<FinalReportPage />} />
           <Route path="notices"       element={<NoticesPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="leaves"        element={<LeavesPage />} />
@@ -232,6 +249,7 @@ export default function App() {
           <Route path="timetable"     element={<FamilyTimetablePage />} />
           <Route path="leaves"        element={<FamilyLeavePage />} />
           <Route path="services"      element={<FamilyServicesPage />} />
+          <Route path="helpdesk"      element={<HelpdeskPage />} />
           <Route path="calendar"      element={<CalendarPage />} />
           <Route path="homework"      element={<ParentHomeworkPage />} />
           <Route path="notices"       element={<NoticesPage />} />
@@ -246,6 +264,7 @@ export default function App() {
           <Route path="fees"          element={<FamilyFeesPage />} />
           <Route path="results"       element={<FamilyResultsPage />} />
           <Route path="services"      element={<FamilyServicesPage />} />
+          <Route path="helpdesk"      element={<HelpdeskPage />} />
           <Route path="calendar"      element={<CalendarPage />} />
           <Route path="timetable"     element={<FamilyTimetablePage />} />
           <Route path="homework"      element={<StudentHomeworkPage />} />

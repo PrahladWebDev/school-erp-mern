@@ -67,8 +67,8 @@ export default function NoticeBoardPage() {
                     <span className="badge badge-gray">{AUDIENCE_LABELS[n.targetAudience] || n.targetAudience}</span>
                     {!n.isActive && <span className="badge badge-danger">Inactive</span>}
                   </div>
-                  <h3 style={{ margin: '0 0 6px', fontSize: '1rem', fontWeight: 600 }}>{n.title}</h3>
-                  <p style={{ color: 'var(--gray-500)', fontSize: '0.875rem', margin: '0 0 8px' }}>{n.content}</p>
+                  <h3 translate="no" style={{ margin: '0 0 6px', fontSize: '1rem', fontWeight: 600 }}>{n.title}</h3>
+                  <p translate="no" style={{ color: 'var(--gray-500)', fontSize: '0.875rem', margin: '0 0 8px' }}>{n.content}</p>
                   <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)' }}>
                     Posted: {new Date(n.publishDate).toLocaleDateString('en-IN')} {n.expiryDate ? `• Expires: ${new Date(n.expiryDate).toLocaleDateString('en-IN')}` : ''}
                   </div>

@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor } from './store';
 import App from './App';
+import { startI18n } from './utils/i18n';
 import './styles/globals.css';
 import './styles/sidebar.css';
 import './styles/notifications.css';
@@ -16,3 +17,4 @@ root.render(
     </PersistGate>
   </Provider>
 );
+startI18n();

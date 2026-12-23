@@ -233,7 +233,7 @@ const getStudentFees = async (req, res, next) => {
   try {
     const { FeePayment, Receipt } = req.tenantDb;
     const { studentId } = req.params;
-    await assertStudentAccess(req, studentId);
+    await assertStudentAccess(req, studentId, ['accountant']);
     await refreshOverdue(FeePayment);
 
     const filter = { studentId };
@@ -389,7 +389,7 @@ const findReceipt = async (req, receiptNumber) => {
 const getFeeReceipt = async (req, res, next) => {
   try {
     const receipt = await findReceipt(req, req.params.receiptNumber);
-    await assertStudentAccess(req, receipt.studentId);
+    await assertStudentAccess(req, receipt.studentId, ['accountant']);
     const pdf = await pdfService.generateFeeReceipt({ school: req.school, receipt });
     res.set({
       'Content-Type': 'application/pdf',

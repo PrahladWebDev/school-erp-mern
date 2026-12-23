@@ -100,7 +100,7 @@ export default function SchoolAdminDashboard() {
             ? <p style={{ color:'var(--gray-400)', fontSize:'0.875rem' }}>Nothing planned</p>
             : upcoming.map(e => (
               <div key={e._id} style={{ padding:'8px 0', borderBottom:'1px solid var(--gray-100)' }}>
-                <div style={{ fontWeight:500, fontSize:'0.875rem' }}>{e.title}</div>
+                <div translate="no" style={{ fontWeight:500, fontSize:'0.875rem' }}>{e.title}</div>
                 <div style={{ fontSize:'0.75rem', color:'var(--gray-400)', marginTop:2 }}>{e.type} • {fmtDate(e.startDate)}</div>
               </div>
             ))}
@@ -114,7 +114,7 @@ export default function SchoolAdminDashboard() {
             ? <p style={{ color:'var(--gray-400)', fontSize:'0.875rem' }}>No notices</p>
             : recentNotices.map(n => (
               <div key={n._id} style={{ padding:'8px 0', borderBottom:'1px solid var(--gray-100)' }}>
-                <div style={{ fontWeight:500, fontSize:'0.875rem' }}>{n.title}</div>
+                <div translate="no" style={{ fontWeight:500, fontSize:'0.875rem' }}>{n.title}</div>
                 <div style={{ fontSize:'0.75rem', color:'var(--gray-400)', marginTop:2 }}>
                   {n.category} • {new Date(n.publishDate).toLocaleDateString('en-IN')}
                 </div>

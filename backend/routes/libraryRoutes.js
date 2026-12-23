@@ -3,7 +3,7 @@ const router = require('express').Router();
 const { library: ctrl } = require('../controllers/operationsController');
 const { protect, restrictTo, schoolBoundary } = require('../middleware/authMiddleware');
 
-const admin = restrictTo('super_admin', 'school_admin');
+const admin = restrictTo('super_admin', 'school_admin', 'librarian');
 router.use(protect, schoolBoundary);
 router.get('/books', ctrl.books);
 router.post('/books', admin, ctrl.createBook);

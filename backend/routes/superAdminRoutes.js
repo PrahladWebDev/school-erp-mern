@@ -4,6 +4,7 @@ const express = require('express');
 const router = express.Router();
 const ctrl = require('../controllers/superAdminController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
+const billing = require('../controllers/billingController');
 const auditMiddleware = require('../middleware/auditMiddleware');
 const { validate, SCHEMAS } = require('../middleware/validateMiddleware');
 
@@ -23,5 +24,12 @@ router.get('/cache-status', ctrl.getCacheStatus);
 router.delete('/cache', ctrl.clearAllCache);
 router.delete('/schools/:id/cache', ctrl.clearSchoolCache);
 router.post('/migrate-db-uris', ctrl.migrateAllDbUris);
+
+router.get('/billing', billing.getOverview);
+router.get('/billing/invoices', billing.listInvoices);
+router.get('/billing/invoices/:number', billing.getInvoicePdf);
+router.put('/billing/plans/:id', billing.updatePlan);
+router.post('/schools/:id/renew', billing.renewSchool);
+router.put('/schools/:id/end-date', billing.setEndDate);
 
 module.exports = router;

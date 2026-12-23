@@ -6,6 +6,7 @@ const User = require('../models/global/User');
 const School = require('../models/global/School');
 const AppError = require('../utils/AppError');
 const { logger } = require('../utils/logger');
+const { subscriptionState } = require('../utils/subscription');
 const { sendEmail, isEmailConfigured } = require('../services/emailService');
 const { getTenantConnection } = require('../config/database');
 const getTenantModels = require('../models/tenant/index');
@@ -134,14 +135,14 @@ const getMe = async (req, res, next) => {
     let school = null;
     if (user.schoolId) {
       school = await School.findById(user.schoolId)
-        .select('+dbUri name schoolCode slug logo primaryColor currentAcademicYear academicStartMonth status address phone email feeSettings')
+        .select('+dbUri name schoolCode slug logo primaryColor currentAcademicYear academicStartMonth lateAfter libraryLoanDays subscription status address phone email feeSettings')
         .lean();
     }
 
     // For students: inject classId from their tenant Student record so
     // pages like StudentTimetablePage don't need an extra API call.
     const userOut = { ...user };
-    if (user.role === 'student' && user.profileId && school) {
+    if (user.role === 'student' && user.profileId && school && !subscriptionState(school).locked) {
       try {
         const tenantConn = await getTenantConnection(user.schoolId.toString(), school.dbUri);
         const { Student } = getTenantModels(tenantConn);
@@ -153,7 +154,12 @@ const getMe = async (req, res, next) => {
       }
     }
 
-    if (school) delete school.dbUri; // never leaves the server
+    if (school) {
+      delete school.dbUri; // never leaves the server
+      const { locked, status, daysLeft, endDate } = subscriptionState(school);
+      // Only the admin needs to know about dates; everyone needs to know about a lock
+      school.subscription = user.role === 'school_admin' ? { locked, status, daysLeft, endDate } : { locked };
+    }
 
     res.json({
       success: true,

@@ -2,9 +2,11 @@ import React from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'react-router-dom';
 import NotificationBell from './NotificationBell';
+import LangSwitch from '../common/LangSwitch';
+import { ROLE_COLORS, ROLE_LABELS } from '../../utils/roles';
 
 // Page name from the last readable part of the address: /admin/fees/collect/64ab… → "Collect"
-const NAMES = { add: 'Admit Student', import: 'Import Students', promote: 'Promote Students', 'id-cards': 'ID Cards', collect: 'Collect Fee', report: 'Attendance Report', marks: 'Enter Marks', edit: 'Edit', notices: 'Notice Board', profile: 'Profile & Settings' };
+const NAMES = { add: 'Admit Student', import: 'Import Students', promote: 'Promote Students', 'id-cards': 'ID Cards', collect: 'Collect Fee', report: 'Attendance Report', marks: 'Enter Marks', scan: 'Scan Attendance', 'final-report': 'Final Report Card', edit: 'Edit', notices: 'Notice Board', profile: 'Profile & Settings' };
 const pageTitle = (path) => {
   const part = path.split('/').filter(p => p && !/^[0-9a-f]{24}$/.test(p)).pop() || 'dashboard';
   return NAMES[part] || part.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -14,15 +16,6 @@ export default function Topbar({ collapsed, onToggleSidebar, onToggleMobile }) {
   const location = useLocation();
   const { user, school } = useSelector(s => s.auth);
   const pageName = pageTitle(location.pathname);
-
-  const ROLE_LABELS = {
-    super_admin: 'Super Admin', school_admin: 'Admin',
-    teacher: 'Teacher', parent: 'Parent', student: 'Student',
-  };
-  const ROLE_COLORS = {
-    super_admin: '#f5a623', school_admin: '#16a34a',
-    teacher: '#0284c7', parent: '#7c3aed', student: '#dc2626',
-  };
 
   return (
     <header className={`topbar ${collapsed ? 'collapsed' : ''}`}>
@@ -41,13 +34,14 @@ export default function Topbar({ collapsed, onToggleSidebar, onToggleMobile }) {
         </button>
 
         <div className="topbar-breadcrumb">
-          <span>{school?.name || 'School ERP'}</span>
+          <span translate="no">{school?.name || 'School ERP'}</span>
           <span>/</span>
           <span className="current">{pageName}</span>
         </div>
       </div>
 
       <div className="topbar-right">
+        <LangSwitch />
         {/* Notification bell */}
         <NotificationBell />
 

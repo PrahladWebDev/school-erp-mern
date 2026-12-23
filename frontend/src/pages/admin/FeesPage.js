@@ -20,7 +20,8 @@ const TABS = [
 const Empty = ({ cols, children }) => <tr><td colSpan={cols} style={{ textAlign: 'center', color: 'var(--gray-500)', padding: 32 }}>{children}</td></tr>;
 
 export default function FeesPage() {
-  const { school } = useSelector(s => s.auth);
+  const { school, user } = useSelector(s => s.auth);
+  const isAdmin = user?.role === 'school_admin';
   const year = school?.currentAcademicYear;
   const navigate = useNavigate();
   const [tab, setTab] = useState('pending');
@@ -224,7 +225,7 @@ export default function FeesPage() {
                   <td><div className="row-actions">
                     {s.isActive && <button className="btn btn-primary btn-sm" onClick={() => openAssign(s._id)}>Assign</button>}
                     <button className="btn btn-ghost btn-sm" onClick={() => toggleStructure(s)}>{s.isActive ? 'Deactivate' : 'Activate'}</button>
-                    <button className="btn btn-ghost btn-sm" onClick={() => deleteStructure(s)}>Delete</button>
+                    {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => deleteStructure(s)}>Delete</button>}
                   </div></td>
                 </tr>
               ))}

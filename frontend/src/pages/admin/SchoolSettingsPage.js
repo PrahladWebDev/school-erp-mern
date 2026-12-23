@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { schoolAPI, authAPI } from '../../api';
+import { schoolAPI, authAPI, API_BASE } from '../../api';
 import { Card, PageLoader } from '../../components/common';
 import { Field } from '../../components/common/forms';
 import { nextYear } from '../../utils/helpers';
@@ -20,6 +20,7 @@ export default function SchoolSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [deviceKey, setDeviceKey] = useState('');
   const [changingPw, setChangingPw] = useState(false);
 
   useEffect(() => {
@@ -33,6 +34,7 @@ export default function SchoolSettingsPage() {
           currentAcademicYear: s.currentAcademicYear || '', academicStartMonth: String(s.academicStartMonth || 4),
           principalName: s.principalName || '', affiliationNumber: s.affiliationNumber || '', udiseCode: s.udiseCode || '',
           onlineAdmissionsOpen: s.onlineAdmissionsOpen ? 'yes' : 'no',
+          lateAfter: s.lateAfter || '',
           libraryLoanDays: s.libraryLoanDays ?? 14, libraryFinePerDay: s.libraryFinePerDay ?? 2,
           'fee.dueDay': s.feeSettings?.dueDay ?? 10, 'fee.lateFeeType': s.feeSettings?.lateFeeType || 'none',
           'fee.lateFeeAmount': s.feeSettings?.lateFeeAmount ?? 0, 'fee.lateFeeMax': s.feeSettings?.lateFeeMax ?? 0, 'fee.graceDays': s.feeSettings?.graceDays ?? 0,
@@ -84,6 +86,11 @@ export default function SchoolSettingsPage() {
     finally { setChangingPw(false); }
   };
 
+  const makeDeviceKey = async () => {
+    if (!window.confirm('Create a new machine key? The old key stops working.')) return;
+    try { setDeviceKey((await schoolAPI.createDeviceKey()).data.data.key); } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
+  };
+
   if (loading) return <PageLoader />;
 
   // A function call, not a <Component/>: a component made here is new on every
@@ -133,6 +140,16 @@ export default function SchoolSettingsPage() {
           {F({ label: 'Library loan days', k: 'libraryLoanDays', type: 'number', min: 1 })}
           {F({ label: 'Library fine per day (₹)', k: 'libraryFinePerDay', type: 'number', min: 0 })}
         </div>
+      </Card>
+
+      <Card title="Attendance by Card or Machine" className="mt-4">
+        <div className="form-grid">
+          {F({ label: 'Mark late after', k: 'lateAfter', type: 'time', hint: 'Scans after this time count as late. Leave blank to turn off.' })}
+        </div>
+        <p style={{ fontSize: '0.85rem', color: 'var(--gray-500)' }}>To connect a biometric or RFID machine, give its vendor this address and key. The machine sends the admission number or employee ID as "code".</p>
+        <code style={{ display: 'block', overflowWrap: 'anywhere', fontSize: '0.8rem' }}>POST {API_BASE}/public/devices/{school?.schoolCode}/attendance</code>
+        {deviceKey && <div className="note note-warning mt-4"><span>Copy this key now. It is not shown again.</span><br /><code style={{ overflowWrap: 'anywhere' }}>x-device-key: {deviceKey}</code></div>}
+        <button className="btn btn-outline mt-4" onClick={makeDeviceKey}>Create Machine Key</button>
       </Card>
 
       <Card title="Address" className="mt-4">

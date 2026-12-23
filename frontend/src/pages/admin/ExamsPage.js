@@ -83,6 +83,7 @@ export default function ExamsPage() {
               {e.status !== 'cancelled' && e.resultsEntered > 0 && (e.isResultPublished
                 ? <button className="btn btn-ghost btn-sm" onClick={() => act('Hide these results from students and parents?', () => examAPI.publish(e._id, false), 'Results hidden')}>Unpublish</button>
                 : <button className="btn btn-accent btn-sm" onClick={() => act('Publish? Students and parents will be able to see the results.', () => examAPI.publish(e._id), 'Results published')}>Publish</button>)}
+              {['upcoming', 'ongoing'].includes(e.status) && <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/exams/${e._id}/admit-cards`)}>Admit Cards</button>}
               <button className="btn btn-ghost btn-sm" onClick={() => openEdit(e)}>Edit</button>
               {!e.resultsEntered
                 ? <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => act(`Delete "${e.name}"?`, () => examAPI.delete(e._id), 'Exam deleted')}>Delete</button>

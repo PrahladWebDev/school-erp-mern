@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { authAPI } from '../../api';
+import { authAPI, clearSession } from '../../api';
 
 export const loginUser = createAsyncThunk('auth/login', async (credentials, { rejectWithValue }) => {
   try {
@@ -16,7 +16,7 @@ export const loginUser = createAsyncThunk('auth/login', async (credentials, { re
 
 export const logoutUser = createAsyncThunk('auth/logout', async () => {
   try { await authAPI.logout(); } catch {}
-  localStorage.clear();
+  clearSession();
 });
 
 export const fetchMe = createAsyncThunk('auth/fetchMe', async (_, { rejectWithValue }) => {

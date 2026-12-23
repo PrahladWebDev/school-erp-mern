@@ -4,6 +4,12 @@ const School = require('../models/global/School');
 const { getTenantConnection } = require('../config/database');
 const getTenantModels = require('../models/tenant/index');
 const AppError = require('../utils/AppError');
+const { subscriptionState } = require('../utils/subscription');
+
+// 402: the app shows the renewal screen for this code
+const lockIfExpired = (school) => {
+  if (subscriptionState(school).locked) throw new AppError('Your school\'s subscription has expired. Please contact the school admin.', 402);
+};
 
 /**
  * Resolves tenant school from:
@@ -36,6 +42,7 @@ const tenantMiddleware = async (req, res, next) => {
           .lean();
         if (school) {
           schoolId = school._id.toString();
+          lockIfExpired(school);
           req.schoolId = schoolId;
           req.school = school;
           const conn = await getTenantConnection(schoolId, school.dbUri);
@@ -64,6 +71,7 @@ const tenantMiddleware = async (req, res, next) => {
 
       req.school = school;
     }
+    lockIfExpired(req.school);
 
     req.schoolId = schoolId;
 

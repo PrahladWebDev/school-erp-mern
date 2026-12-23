@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { feesAPI, studentAPI } from '../../api';
 import { Card, PageLoader, Modal } from '../../components/common';
@@ -12,6 +13,7 @@ const EMPTY = { paymentMode: 'cash', transactionId: '', chequeNumber: '', bankNa
 
 // Fee counter: tick the fees being paid, take one payment, print one receipt
 export default function FeeCollectionPage() {
+  const isAdmin = useSelector(s => s.auth.user?.role) === 'school_admin'; // concession and cancelling
   const { studentId } = useParams();
   const navigate = useNavigate();
   const [student, setStudent] = useState(null);
@@ -128,8 +130,8 @@ export default function FeeCollectionPage() {
                     <td>{row ? <input className="form-input" style={{ width: 90 }} type="number" min="0" value={row.lateFee} aria-label="Late fee" onChange={e => setRow(f, 'lateFee', e.target.value)} /> : (f.suggestedLateFee ? inr(f.suggestedLateFee) : '—')}</td>
                     <td>{row && <input className="form-input" style={{ width: 110 }} type="number" min="1" value={row.amount} aria-label="Amount to pay" onChange={e => setRow(f, 'amount', e.target.value)} />}</td>
                     <td><div className="row-actions">
-                      <button className="btn btn-ghost btn-sm" onClick={() => setConcession({ id: f._id, label: f.feeLabel, discount: f.discount || '', reason: f.discountReason || '' })}>Concession</button>
-                      {!f.paymentHistory?.length && <button className="btn btn-ghost btn-sm" aria-label={`Remove ${f.feeLabel}`} onClick={() => removeFee(f)}>✕</button>}
+                      {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => setConcession({ id: f._id, label: f.feeLabel, discount: f.discount || '', reason: f.discountReason || '' })}>Concession</button>}
+                      {isAdmin && !f.paymentHistory?.length && <button className="btn btn-ghost btn-sm" aria-label={`Remove ${f.feeLabel}`} onClick={() => removeFee(f)}>✕</button>}
                     </div></td>
                   </tr>
                 );
@@ -165,7 +167,7 @@ export default function FeeCollectionPage() {
                   <td><div className="row-actions">
                     <button className="btn btn-ghost btn-sm" onClick={() => receipt(r.receiptNumber)}>📄 PDF</button>
                     {r.status === 'cancelled' ? <span className="badge badge-danger" title={r.cancelReason}>Cancelled</span>
-                      : <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => cancelReceipt(r.receiptNumber)}>Cancel</button>}
+                      : isAdmin && <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => cancelReceipt(r.receiptNumber)}>Cancel</button>}
                   </div></td>
                 </tr>
               ))}</tbody>

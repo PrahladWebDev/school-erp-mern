@@ -74,7 +74,7 @@ export default function AccountingPage() {
             <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Paid to</th><th>Mode</th><th>Amount</th><th /></tr></thead>
             <tbody>{data.expenses.map(e => (
               <tr key={e._id}>
-                <td>{fmtDate(e.date)}</td><td>{titleCase(e.category)}</td><td>{e.description || e.title}</td><td>{e.paidTo || '—'}</td><td>{titleCase(e.paymentMode)}</td><td><strong>{inr(e.amount)}</strong></td>
+                <td>{fmtDate(e.date)}</td><td>{titleCase(e.category)}</td><td translate="no">{e.description || e.title}</td><td>{e.paidTo || '—'}</td><td>{titleCase(e.paymentMode)}</td><td><strong>{inr(e.amount)}</strong></td>
                 <td>{e.category !== 'salary' && <div className="row-actions">
                   <button className="btn btn-ghost btn-sm" onClick={() => setForm({ _id: e._id, category: e.category, description: e.description || e.title, amount: e.amount, date: dateInput(e.date), paymentMode: e.paymentMode, paidTo: e.paidTo || '', billNumber: e.billNumber || '' })}>Edit</button>
                   <button className="btn btn-ghost btn-sm" onClick={() => remove(e)}>Delete</button></div>}</td>

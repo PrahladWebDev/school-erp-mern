@@ -19,6 +19,9 @@ router.delete('/:id', admin, ctrl.deleteExam);
 router.get('/:examId/marks', staff, ctrl.getMarksSheet);
 router.post('/:examId/marks', staff, ctrl.enterMarks); // teachers: own class/subjects only
 router.post('/:examId/publish', admin, ctrl.publishResults);
+router.get('/:examId/admit-cards', staff, ctrl.getAdmitCards);
+router.put('/:examId/admit-cards', admin, ctrl.updateAdmitCards);
+router.get('/:examId/admit-cards/pdf', ctrl.downloadAdmitCards); // families: own child
 router.get('/:examId/analysis', staff, ctrl.getClassResultAnalysis);
 router.get('/:examId/report-card/:studentId', ctrl.generateReportCard);
 

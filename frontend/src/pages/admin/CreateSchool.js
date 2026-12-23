@@ -63,7 +63,7 @@ export default function CreateSchool() {
               <div className="form-group">
                 <label className="form-label">Board</label>
                 <select className="form-select" value={form.board} onChange={e => set('board',e.target.value)}>
-                  {['CBSE','ICSE','State Board','IB','NIOS','Other'].map(b => <option key={b}>{b}</option>)}
+                  {['CBSE','ICSE','State Board','IB','NIOS','Other'].map(b => <option key={b} value={b}>{b}</option>)}
                 </select>
               </div>
             </div>

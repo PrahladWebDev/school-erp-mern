@@ -53,7 +53,7 @@ export default function ParentDashboard() {
             ? <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem' }}>No active homework</p>
             : data.homeworks.map(hw => (
               <div key={hw._id} style={{ padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
-                <div style={{ fontWeight: 500, fontSize: '0.875rem' }}>{hw.subject} — {hw.title}</div>
+                <div translate="no" style={{ fontWeight: 500, fontSize: '0.875rem' }}>{hw.subject} — {hw.title}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: 2 }}>Due: {fmtDate(hw.dueDate)}</div>
               </div>
             ))
@@ -65,7 +65,7 @@ export default function ParentDashboard() {
             ? <p style={{ color: 'var(--gray-400)', fontSize: '0.875rem' }}>No notices</p>
             : data.notices.map(n => (
               <div key={n._id} style={{ padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
-                <div style={{ fontWeight: 500, fontSize: '0.875rem' }}>{n.title}</div>
+                <div translate="no" style={{ fontWeight: 500, fontSize: '0.875rem' }}>{n.title}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: 2 }}>{new Date(n.publishDate).toLocaleDateString('en-IN')}</div>
               </div>
             ))

@@ -50,7 +50,7 @@ export default function StudentHomeworkPage() {
                   return (
                     <tr key={hw._id}>
                       <td style={{ fontWeight: 500 }}>{hw.subject}</td>
-                      <td>{hw.title}</td>
+                      <td translate="no">{hw.title}</td>
                       <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--gray-500)' }}>
                         {hw.description || '—'}
                       </td>

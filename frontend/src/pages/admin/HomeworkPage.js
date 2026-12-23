@@ -71,7 +71,7 @@ export default function HomeworkPage() {
               {filtered.map(hw => (
                 <tr key={hw._id}>
                   <td style={{ fontWeight: 500 }}>{hw.subject}</td>
-                  <td>{hw.title}</td>
+                  <td translate="no">{hw.title}</td>
                   <td>{hw.classId?.name || '—'}{hw.section ? ` - ${hw.section}` : ''}</td>
                   <td>{hw.teacherName || '—'}</td>
                   <td>{new Date(hw.dueDate).toLocaleDateString('en-IN')}</td>

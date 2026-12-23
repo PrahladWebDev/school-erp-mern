@@ -4,7 +4,7 @@ const router = express.Router();
 const { accountingController: ctrl } = require('../controllers/miscControllers');
 const { protect, restrictTo, schoolBoundary } = require('../middleware/authMiddleware');
 
-router.use(protect, restrictTo('super_admin', 'school_admin'), schoolBoundary);
+router.use(protect, restrictTo('super_admin', 'school_admin', 'accountant'), schoolBoundary);
 
 router.get('/summary', ctrl.getFinancialSummary);
 router.get('/expenses', ctrl.getAllExpenses);

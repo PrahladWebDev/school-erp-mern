@@ -1,6 +1,13 @@
 import axios from 'axios';
 
-const API_BASE = process.env.REACT_APP_API_URL || '/api';
+export const API_BASE = process.env.REACT_APP_API_URL || '/api';
+
+// Logging out clears everything except the chosen language
+export const clearSession = () => {
+  const lang = localStorage.getItem('lang');
+  localStorage.clear();
+  if (lang) localStorage.setItem('lang', lang);
+};
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -66,7 +73,7 @@ api.interceptors.response.use(
       const refreshToken = localStorage.getItem('refreshToken');
       if (!refreshToken) {
         isRefreshing = false;
-        localStorage.clear();
+        clearSession();
         window.location.href = '/login';
         return Promise.reject(error);
       }
@@ -82,7 +89,7 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (err) {
         processQueue(err, null);
-        localStorage.clear();
+        clearSession();
         window.location.href = '/login';
         return Promise.reject(err);
       } finally {
@@ -127,6 +134,12 @@ export const superAdminAPI = {
   getCacheStatus:     ()       => api.get('/super-admin/cache-status'),
   clearAllCache:      ()       => api.delete('/super-admin/cache'),
   clearSchoolCache:   (id)     => api.delete(`/super-admin/schools/${id}/cache`),
+  getBilling:         ()       => api.get('/super-admin/billing'),
+  getInvoices:        (params) => api.get('/super-admin/billing/invoices', { params }),
+  getInvoice:         (number) => api.get(`/super-admin/billing/invoices/${number}`, { responseType: 'blob' }),
+  updatePlan:         (id, data) => api.put(`/super-admin/billing/plans/${id}`, data),
+  renewSchool:        (id, data) => api.post(`/super-admin/schools/${id}/renew`, data),
+  setEndDate:         (id, endDate) => api.put(`/super-admin/schools/${id}/end-date`, { endDate }),
   migrateDbUris:      ()       => api.post('/super-admin/migrate-db-uris'),
 };
 
@@ -134,6 +147,9 @@ export const superAdminAPI = {
 export const schoolAPI = {
   getMySchool: ()     => api.get('/schools/my-school'),
   updateSchool:(data) => api.put('/schools/my-school', data),
+  getSubscription: () => api.get('/schools/my-subscription'),
+  getInvoice:  (number) => api.get(`/schools/invoices/${number}`, { responseType: 'blob' }),
+  createDeviceKey: () => api.post('/schools/device-key'),
   getActivity: (params) => api.get('/schools/activity-log', { params }),
   uploadLogo:  (formData) => api.post('/schools/my-school/logo', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
@@ -201,6 +217,8 @@ export const attendanceAPI = {
   getTodaySummary:   ()       => api.get('/attendance/today-summary'),
   getMonthlyReport:  (params) => api.get('/attendance/monthly-report', { params }),
   getStudentHistory: (id, params) => api.get(`/attendance/student/${id}`, { params }),
+  scan:              (code)   => api.post('/attendance/scan', { code }),
+  finishScan:        ()       => api.post('/attendance/scan/finish', {}, { timeout: 120000 }),
   getStaff:          (date)   => api.get('/attendance/teacher', { params: { date } }),
   markTeacher:       (data)   => api.post('/attendance/teacher', data),
 };
@@ -238,6 +256,9 @@ export const examAPI = {
   getResults:      (params)      => api.get('/exams/results', { params }),
   publish:         (id, publish = true) => api.post(`/exams/${id}/publish`, { publish }),
   getAnalysis:     (id)          => api.get(`/exams/${id}/analysis`),
+  getAdmitCards:   (id)          => api.get(`/exams/${id}/admit-cards`),
+  updateAdmitCards: (id, data)   => api.put(`/exams/${id}/admit-cards`, data),
+  getAdmitCardsPdf: (id, studentIds) => api.get(`/exams/${id}/admit-cards/pdf`, { params: { studentIds: studentIds.join(',') }, responseType: 'blob', timeout: 120000 }),
   getReportCard:   (examId, studentId) =>
     api.get(`/exams/${examId}/report-card/${studentId}`, { responseType: 'blob' }),
 };
@@ -298,6 +319,7 @@ export const dashboardAPI = {
   getSchoolAdmin: () => api.get('/dashboard/school-admin'),
   getTeacher:     () => api.get('/dashboard/teacher'),
   getStudent:     () => api.get('/dashboard/student'),
+  getOffice:      () => api.get('/dashboard/office'),
 };
 
 // ─── Notification API ──────────────────────────────────────────────────────────
@@ -365,4 +387,46 @@ export const transportAPI = {
   getStudents: (id)       => api.get(`/transport/${id}/students`),
   assign:      (id, data) => api.post(`/transport/${id}/students`, data),
   unassign:    (studentId) => api.delete(`/transport/students/${studentId}`),
+};
+
+// ─── Helpdesk ──────────────────────────────────────────────────────────────────
+export const helpdeskAPI = {
+  getAll:    (params)     => api.get('/helpdesk', { params }),
+  getById:   (id)         => api.get(`/helpdesk/${id}`),
+  create:    (data)       => api.post('/helpdesk', data),
+  reply:     (id, data)   => api.post(`/helpdesk/${id}/messages`, data),
+  setStatus: (id, status) => api.patch(`/helpdesk/${id}/status`, { status }),
+};
+
+// ─── Front desk ────────────────────────────────────────────────────────────────
+export const frontDeskAPI = {
+  getVisitors: (params)     => api.get('/front-desk/visitors', { params }),
+  addVisitor:  (data)       => api.post('/front-desk/visitors', data),
+  checkOut:    (id)         => api.post(`/front-desk/visitors/${id}/checkout`),
+  getPasses:   (params)     => api.get('/front-desk/gate-passes', { params }),
+  addPass:     (data)       => api.post('/front-desk/gate-passes', data),
+  resendOtp:   (id)         => api.post(`/front-desk/gate-passes/${id}/resend`),
+  verifyOtp:   (id, otp)    => api.post(`/front-desk/gate-passes/${id}/verify`, { otp }),
+  approvePass: (id, reason) => api.post(`/front-desk/gate-passes/${id}/approve`, { reason }),
+  cancelPass:  (id)         => api.post(`/front-desk/gate-passes/${id}/cancel`),
+  getPassPdf:  (id)         => api.get(`/front-desk/gate-passes/${id}/pdf`, { responseType: 'blob' }),
+};
+
+// ─── Final report card ─────────────────────────────────────────────────────────
+export const finalReportAPI = {
+  get:              (classId) => api.get('/final-reports', { params: { classId } }),
+  saveConfig:       (data)    => api.put('/final-reports/config', data),
+  saveCoScholastic: (data)    => api.put('/final-reports/co-scholastic', data),
+  publish:          (classId, publish) => api.post('/final-reports/publish', { classId, publish }),
+  getCards:         (classId, studentIds) => api.get('/final-reports/cards', { params: { classId, studentIds }, responseType: 'blob', timeout: 120000 }),
+  getForStudent:    (studentId) => api.get(`/final-reports/student/${studentId}`),
+  getCard:          (studentId, classId) => api.get(`/final-reports/student/${studentId}/${classId}`, { responseType: 'blob' }),
+};
+
+// ─── Office staff logins ───────────────────────────────────────────────────────
+export const staffUserAPI = {
+  getAll:        ()         => api.get('/staff-users'),
+  create:        (data)     => api.post('/staff-users', data),
+  update:        (id, data) => api.put(`/staff-users/${id}`, data),
+  resetPassword: (id)       => api.post(`/staff-users/${id}/reset-password`),
 };

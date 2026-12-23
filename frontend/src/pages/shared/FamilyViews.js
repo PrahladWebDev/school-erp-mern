@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { feesAPI, examAPI, leaveAPI, timetableAPI, libraryAPI, studentAPI } from '../../api';
+import { feesAPI, examAPI, finalReportAPI, leaveAPI, timetableAPI, libraryAPI, studentAPI } from '../../api';
 import { Card, PageLoader, EmptyState, ProgressBar, Modal } from '../../components/common';
 import { Field, useChildren, ChildPicker, NoChild } from '../../components/common/forms';
+import PayModal from '../../components/common/PayModal';
 import { inr, fmtDate, fmtDateTime, titleCase, errMsg, downloadPdf } from '../../utils/helpers';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -28,6 +29,7 @@ function ParentWrap({ title, children }) {
 const FEE_COLOR = { paid: 'success', partial: 'warning', pending: 'info', overdue: 'danger', waived: 'gray' };
 function Fees({ studentId }) {
   const [data, setData] = useState(null);
+  const [pay, setPay] = useState(null);
   useEffect(() => {
     setData(null);
     feesAPI.getStudentFees(studentId).then(r => setData(r.data.data)).catch(err => { toast.error(errMsg(err, 'Failed to load fees')); setData({ fees: [], receipts: [], summary: {} }); });
@@ -40,13 +42,14 @@ function Fees({ studentId }) {
       <div className="stat-card"><div className="stat-info"><div className="stat-value">{inr(summary.dueAmount)}</div><div className="stat-label">Total due</div></div></div>
       <div className="stat-card"><div className="stat-info"><div className="stat-value" style={{ color: 'var(--success)' }}>{inr(summary.paidAmount)}</div><div className="stat-label">Paid</div></div></div>
     </div>
-    {!fees.length ? <EmptyState icon="💳" title="No fees yet" /> : <Card title="Fees">
+    {!fees.length ? <EmptyState icon="💳" title="No fees yet" /> : <Card title="Fees" action={summary.dueAmount > 0 && <button className="btn btn-primary btn-sm" onClick={() => setPay({ amount: summary.dueAmount, label: 'Total due' })}>Pay All</button>}>
       <div className="table-wrapper"><table>
-        <thead><tr><th>Fee</th><th>Amount</th><th>Paid</th><th>Due</th><th>Due date</th><th>Status</th></tr></thead>
+        <thead><tr><th>Fee</th><th>Amount</th><th>Paid</th><th>Due</th><th>Due date</th><th>Status</th><th /></tr></thead>
         <tbody>{fees.map(f => (
           <tr key={f._id}><td><strong>{f.feeLabel || titleCase(f.feeType)}</strong>{f.discount > 0 && <div style={{ fontSize: '0.75rem', color: 'var(--gray-500)' }}>Concession {inr(f.discount)}</div>}</td>
             <td>{inr(f.totalAmount + (f.lateFee || 0))}</td><td>{inr(f.paidAmount)}</td><td><strong>{inr(f.dueAmount)}</strong></td><td>{fmtDate(f.dueDate)}</td>
-            <td><span className={`badge badge-${FEE_COLOR[f.status]}`}>{f.status}</span></td></tr>
+            <td><span className={`badge badge-${FEE_COLOR[f.status]}`}>{f.status}</span></td>
+            <td>{f.dueAmount > 0 && <button className="btn btn-primary btn-sm" onClick={() => setPay({ amount: f.dueAmount, label: f.feeLabel || titleCase(f.feeType) })}>Pay</button>}</td></tr>
         ))}</tbody></table></div>
     </Card>}
     {receipts.length > 0 && <Card title="Receipts" className="mt-4">{receipts.map(r => (
@@ -55,6 +58,7 @@ function Fees({ studentId }) {
         <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(feesAPI.getReceipt(r.receiptNumber), `${r.receiptNumber}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 Download</button>
       </div>
     ))}</Card>}
+    <PayModal open={!!pay} {...pay} onClose={() => setPay(null)} />
   </>;
 }
 
@@ -63,15 +67,23 @@ const RESULT = { pass: ['PASS', 'var(--success)'], fail: ['FAIL', 'var(--danger)
 function Results({ studentId }) {
   const [results, setResults] = useState(null);
   const [exams, setExams] = useState([]);
+  const [finals, setFinals] = useState([]);
   useEffect(() => {
     setResults(null);
+    finalReportAPI.getForStudent(studentId).then(r => setFinals(r.data.data.reports)).catch(() => setFinals([]));
     examAPI.getResults({ studentId }).then(r => setResults(r.data.data.results || [])).catch(err => { toast.error(errMsg(err, 'Failed to load results')); setResults([]); });
     examAPI.getAll({}).then(r => setExams((r.data.data.exams || []).filter(e => ['upcoming', 'ongoing'].includes(e.status)))).catch(() => {});
   }, [studentId]);
   if (!results) return <PageLoader />;
+  const save = (request, name) => downloadPdf(request, name).catch(err => toast.error(errMsg(err), { duration: 6000 }));
   return <>
+    {finals.map(f => (
+      <Card key={f.classId} className="mb-4" title={`🎖️ ${f.className} · ${f.academicYear}`} action={<button className="btn btn-primary btn-sm" onClick={() => save(finalReportAPI.getCard(studentId, f.classId), 'final-report-card.pdf')}>📄 Final Report Card</button>}>
+        <span>Overall</span> <strong>{f.percentage}%</strong> · <span>Grade</span> <strong>{f.grade || '—'}</strong> · <span>Rank</span> <strong>{f.rank || '—'}</strong> · <span className={`badge badge-${f.result === 'pass' ? 'success' : 'danger'}`}>{titleCase(f.result)}</span>
+      </Card>
+    ))}
     {exams.map(e => (
-      <Card key={e._id} className="mb-4" title={`${e.name} · ${e.className} (${e.status})`}>
+      <Card key={e._id} className="mb-4" title={`${e.name} · ${e.className}`} action={e.admitCardsReleased && <button className="btn btn-primary btn-sm" onClick={() => save(examAPI.getAdmitCardsPdf(e._id, [studentId]), 'admit-card.pdf')}>🎫 Admit Card</button>}>
         <div className="table-wrapper"><table><thead><tr><th>Subject</th><th>Date</th><th>Time</th><th>Marks</th></tr></thead>
           <tbody>{e.subjects.map(s => <tr key={s._id}><td>{s.subjectName}</td><td>{fmtDate(s.examDate || e.startDate)}</td><td>{s.startTime || '—'}</td><td>{s.maxMarks}</td></tr>)}</tbody></table></div>
       </Card>
@@ -79,7 +91,7 @@ function Results({ studentId }) {
     {!results.length ? <EmptyState icon="📝" title="No results yet" description="Results appear here once the school publishes them." /> : results.map(r => {
       const [label, color] = RESULT[r.result] || ['PENDING', 'var(--gray-500)'];
       return (
-        <Card key={r._id} className="mb-4" title={r.examName} action={<button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(examAPI.getReportCard(r.examId?._id, studentId), `report-card-${r.examName}.pdf`).catch(err => toast.error(errMsg(err)))}>📄 Report Card</button>}>
+        <Card key={r._id} className="mb-4" title={r.examName} action={<button className="btn btn-ghost btn-sm" onClick={() => save(examAPI.getReportCard(r.examId?._id, studentId), `report-card-${r.examName}.pdf`)}>📄 Report Card</button>}>
           <div className="grid-4 mb-4">{[['Overall', `${r.obtainedPercentage}%`], ['Marks', `${r.totalMarks}/${r.totalMaxMarks}`], ['Result', label, color], ['Rank', r.rank || '—']].map(([l, v, c]) => (
             <div key={l} style={{ textAlign: 'center' }}><div style={{ fontSize: '1.5rem', fontWeight: 700, color: c }}>{v}</div><div style={{ fontSize: '0.8rem', color: 'var(--gray-500)' }}>{l}</div></div>
           ))}</div>

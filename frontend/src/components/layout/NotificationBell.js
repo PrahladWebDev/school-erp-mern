@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { roleBase } from '../../utils/roles';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -128,8 +129,7 @@ export default function NotificationBell() {
 
   const handleViewAll = () => {
     setOpen(false);
-    const prefix = user.role === 'school_admin' ? '' : `/${user.role}`;
-    navigate(`${prefix}/notifications`);
+    navigate(`${roleBase(user.role)}/notifications`);
   };
 
   return (

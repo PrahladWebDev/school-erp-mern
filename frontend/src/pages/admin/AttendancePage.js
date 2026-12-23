@@ -66,8 +66,10 @@ export default function AttendancePage() {
       const last = [...attendance].sort((x, y) => new Date(y.markedAt) - new Date(x.markedAt))[0];
       setAlreadyMarked(attendance.length > 0);
       setMarkedInfo(last ? { markedByName: last.markedByName, markedByRole: last.markedByRole, markedAt: last.markedAt } : null);
-      // Not marked yet → present, unless a leave is approved for this day
-      stuList.forEach(s => { if (!init[s._id]) init[s._id] = onLeave.includes(s._id) ? 'leave' : 'present'; });
+      // Not marked yet → present, unless a leave is approved for this day. When the
+      // section already has a register (card scanning), a missing student is absent.
+      const started = new Set(attendance.map(reg => reg.section || ''));
+      stuList.forEach(s => { if (!init[s._id]) init[s._id] = onLeave.includes(s._id) ? 'leave' : started.has(s.section || '') ? 'absent' : 'present'; });
       setRecords(init);
     } catch {
       toast.error('Failed to load attendance data');

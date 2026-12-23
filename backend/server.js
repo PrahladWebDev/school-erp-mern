@@ -45,6 +45,10 @@ const enquiryRoutes = require('./routes/enquiryRoutes');
 const calendarRoutes = require('./routes/calendarRoutes');
 const libraryRoutes = require('./routes/libraryRoutes');
 const transportRoutes = require('./routes/transportRoutes');
+const helpdeskRoutes = require('./routes/helpdeskRoutes');
+const frontDeskRoutes = require('./routes/frontDeskRoutes');
+const finalReportRoutes = require('./routes/finalReportRoutes');
+const staffUserRoutes = require('./routes/staffUserRoutes');
 const publicRoutes = require('./routes/publicRoutes');
 
 const app = express();
@@ -138,6 +142,10 @@ app.use('/api/notifications', tenantMiddleware, auditMiddleware, notificationRou
 app.use('/api/enquiries', tenantMiddleware, auditMiddleware, enquiryRoutes);
 app.use('/api/calendar', tenantMiddleware, auditMiddleware, calendarRoutes);
 app.use('/api/library', tenantMiddleware, auditMiddleware, libraryRoutes);
+app.use('/api/helpdesk', tenantMiddleware, auditMiddleware, helpdeskRoutes);
+app.use('/api/front-desk', tenantMiddleware, auditMiddleware, frontDeskRoutes);
+app.use('/api/final-reports', tenantMiddleware, auditMiddleware, finalReportRoutes);
+app.use('/api/staff-users', tenantMiddleware, auditMiddleware, staffUserRoutes);
 app.use('/api/transport', tenantMiddleware, auditMiddleware, transportRoutes);
 
 // ─── 404 Handler ───────────────────────────────────────────────────────────────

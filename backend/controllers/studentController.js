@@ -8,7 +8,7 @@ const pdfService = require('../services/pdfService');
 const { SCHEMAS } = require('../middleware/validateMiddleware');
 const { createStudentAccount, linkGuardians, setStudentAccess } = require('../services/accountService');
 const { searchRegex, pick, paginate, pageInfo, genPassword, fullName } = require('../utils/helpers');
-const { assertStudentAccess, isAdmin, isStaff } = require('../utils/access');
+const { assertStudentAccess, isAdmin } = require('../utils/access');
 const { nextSeq } = require('../utils/counter');
 const { dayKey, todayKey } = require('../utils/dates');
 const { logger } = require('../utils/logger');
@@ -40,7 +40,11 @@ const EDITABLE = [
 // Teachers don't need the full Aadhaar number
 const forViewer = (req, student) => {
   const s = student.toObject ? student.toObject() : student;
-  if (isStaff(req.user) && !isAdmin(req.user) && s.aadharNumber) s.aadharNumber = `XXXX-XXXX-${s.aadharNumber.slice(-4)}`;
+  // Library and transport only need to find the student and the parent's phone
+  if (['librarian', 'transport_manager'].includes(req.user.role)) {
+    return pick(s, ['_id', 'firstName', 'lastName', 'admissionNumber', 'rollNumber', 'class', 'section', 'photo', 'status', 'transport']);
+  }
+  if (!isAdmin(req.user) && !['student', 'parent'].includes(req.user.role) && s.aadharNumber) s.aadharNumber = `XXXX-XXXX-${s.aadharNumber.slice(-4)}`;
   return s;
 };
 
@@ -232,7 +236,7 @@ const getAllStudents = async (req, res, next) => {
 const getStudentById = async (req, res, next) => {
   try {
     const { Student } = req.tenantDb;
-    await assertStudentAccess(req, req.params.id);
+    await assertStudentAccess(req, req.params.id, ['accountant', 'receptionist']);
     const student = await Student.findById(req.params.id)
       .populate('class', 'name sections numericName')
       .populate('transport.routeId', 'name vehicleNumber driverName driverMobile stops');

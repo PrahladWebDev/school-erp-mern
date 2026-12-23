@@ -3,6 +3,8 @@ import { useSelector, useDispatch } from 'react-redux';
 import { studentAPI, teacherAPI, parentAPI, authAPI } from '../../api';
 import { Card, PageLoader } from '../../components/common';
 import { fetchMe } from '../../store/slices/authSlice';
+import LangSwitch from '../../components/common/LangSwitch';
+import { ROLE_COLORS, ROLE_LABELS, isOffice } from '../../utils/roles';
 import toast from 'react-hot-toast';
 
 // ─── Theme palettes ──────────────────────────────────────────────────────────
@@ -185,16 +187,8 @@ export default function ProfileSettingsPage() {
 
   if (loading) return <PageLoader />;
 
-  const roleColors = {
-    super_admin: '#f5a623', school_admin: '#16a34a',
-    teacher: '#0284c7', parent: '#7c3aed', student: '#dc2626',
-  };
-  const roleLabels = {
-    super_admin: 'Super Admin', school_admin: 'School Admin',
-    teacher: 'Teacher', parent: 'Parent', student: 'Student',
-  };
   const initials = user?.name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'U';
-  const color = roleColors[role] || '#1e3a5f';
+  const color = ROLE_COLORS[role] || '#1e3a5f';
 
   const TABS = [
     { key: 'profile',  label: '👤 Profile' },
@@ -227,7 +221,7 @@ export default function ProfileSettingsPage() {
             <div style={{ fontWeight: 700, fontSize: '1.2rem' }}>{user?.name}</div>
             <div style={{ marginTop: 4, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ background: `${color}18`, color, fontSize: '0.75rem', fontWeight: 600, padding: '2px 10px', borderRadius: 20 }}>
-                {roleLabels[role]}
+                {ROLE_LABELS[role]}
               </span>
               {user?.email && (
                 <span style={{ color: 'var(--gray-500)', fontSize: '0.8rem' }}>{user.email}</span>
@@ -312,12 +306,12 @@ export default function ProfileSettingsPage() {
             </Card>
           )}
 
-          {(role === 'school_admin' || role === 'super_admin') && (
+          {(role === 'school_admin' || role === 'super_admin' || isOffice(role)) && (
             <Card title="Account Information" className="mt-4">
               <Row label="Name" value={user?.name} />
               <Row label="Email" value={user?.email} />
               <Row label="Mobile" value={user?.mobile} />
-              <Row label="Role" value={roleLabels[role]} />
+              <Row label="Role" value={ROLE_LABELS[role]} />
             </Card>
           )}
 
@@ -471,21 +465,7 @@ export default function ProfileSettingsPage() {
           </Card>
 
           <Card title="Language" className="mt-4">
-            <div className="form-group" style={{ maxWidth: 220 }}>
-              <label className="form-label">Display Language</label>
-              <select
-                className="form-select"
-                value={appSettings.language || 'en'}
-                onChange={e => setSetting('language', e.target.value)}
-              >
-                <option value="en">English</option>
-                <option value="hi">हिंदी (Hindi)</option>
-                <option value="mr">मराठी (Marathi)</option>
-              </select>
-            </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--gray-400)', marginTop: 6 }}>
-              UI language switching coming soon. Currently only English is fully supported.
-            </p>
+            <LangSwitch />
           </Card>
 
           <Card title="Data & Privacy" className="mt-4">

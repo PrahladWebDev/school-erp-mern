@@ -1,6 +1,8 @@
 'use strict';
 
+const mongoose = require('mongoose');
 const AppError = require('../utils/AppError');
+const { refreshOverdue } = require('../services/feeService');
 const pdfService = require('../services/pdfService');
 const { notify, resolveStudentRecipients } = require('../services/notificationService');
 const { assertStudentAccess, ownStudentIds, isAdmin, isStaff } = require('../utils/access');
@@ -357,7 +359,86 @@ const getClassResultAnalysis = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// ─── ADMIT CARDS ──────────────────────────────────────────────────────────────
+const overdueByStudent = async (req, ids) => {
+  const { FeePayment } = req.tenantDb;
+  await refreshOverdue(FeePayment);
+  const rows = await FeePayment.aggregate([
+    { $match: { studentId: { $in: ids }, status: 'overdue' } }, { $group: { _id: '$studentId', due: { $sum: '$dueAmount' } } }
+  ]);
+  return new Map(rows.map(r => [String(r._id), round2(r.due)]));
+};
+const examStudents = (req, exam, extra = {}) => req.tenantDb.Student.find({ class: exam.classId, academicYear: exam.academicYear, status: 'active', ...extra })
+  .select('firstName lastName admissionNumber rollNumber section guardians photo dateOfBirth')
+  .collation({ locale: 'en', numericOrdering: true }).sort({ section: 1, rollNumber: 1 }).lean();
+
+const getAdmitCards = async (req, res, next) => {
+  try {
+    const exam = await req.tenantDb.Exam.findById(req.params.examId).lean();
+    if (!exam) return next(new AppError('Exam not found', 404));
+    const students = await examStudents(req, exam);
+    const due = await overdueByStudent(req, students.map(s => s._id));
+    res.json({
+      success: true,
+      data: {
+        released: !!exam.admitCardsReleased, note: exam.admitCardNote || '', missingDates: exam.subjects.filter(s => !s.examDate).map(s => s.subjectName),
+        students: students.map(s => ({ _id: s._id, name: fullName(s), admissionNumber: s.admissionNumber, rollNumber: s.rollNumber, section: s.section, overdue: due.get(String(s._id)) || 0 }))
+      }
+    });
+  } catch (err) { next(err); }
+};
+
+const updateAdmitCards = async (req, res, next) => {
+  try {
+    const exam = await req.tenantDb.Exam.findById(req.params.examId);
+    if (!exam) return next(new AppError('Exam not found', 404));
+    const { released, note } = req.body;
+    if (note !== undefined) exam.admitCardNote = note;
+    const first = released && !exam.admitCardsReleased;
+    if (released !== undefined) {
+      const missing = exam.subjects.filter(s => !s.examDate).map(s => s.subjectName);
+      if (released && missing.length) return next(new AppError(`Set the exam date for ${missing.join(', ')} first`, 400));
+      exam.admitCardsReleased = !!released;
+    }
+    await exam.save();
+    if (first) {
+      const students = await examStudents(req, exam);
+      await notify(req.tenantDb, {
+        title: 'Admit Card Ready', message: `Download the admit card for ${exam.name}. Overdue fees must be paid first.`, type: 'exam',
+        recipientIds: await resolveStudentRecipients(req.tenantDb, students.map(s => s._id), { students: true, guardians: true }), relatedId: exam._id,
+        createdBy: req.user._id, createdByName: req.user.name, schoolId: req.schoolId
+      });
+    }
+    res.json({ success: true, message: released === undefined ? 'Saved' : released ? 'Admit cards released to families' : 'Admit cards hidden', data: { exam } });
+  } catch (err) { next(err); }
+};
+
+// Staff print any student (the admin decides about dues). Families: own child,
+// after release, and only when no fee is overdue.
+const downloadAdmitCards = async (req, res, next) => {
+  try {
+    const exam = await req.tenantDb.Exam.findById(req.params.examId).lean();
+    if (!exam) return next(new AppError('Exam not found', 404));
+    const family = !isStaff(req.user);
+    let ids;
+    if (family) {
+      if (!mongoose.isValidObjectId(req.query.studentIds)) return next(new AppError('Select a student', 400));
+      await assertStudentAccess(req, req.query.studentIds);
+      if (!exam.admitCardsReleased) return next(new AppError('Admit cards are not released yet', 404));
+      ids = [new mongoose.Types.ObjectId(req.query.studentIds)];
+      const due = (await overdueByStudent(req, ids)).get(String(ids[0]));
+      if (due) return next(new AppError(`₹${due.toLocaleString('en-IN')} of fees is overdue. Pay it to download the admit card.`, 403));
+    } else ids = String(req.query.studentIds || '').split(',').filter(id => mongoose.isValidObjectId(id));
+    const students = await examStudents(req, exam, { _id: { $in: ids } });
+    if (!students.length) return next(new AppError('No students selected', 404));
+    const pdf = await pdfService.generateAdmitCards({ school: req.school, exam, students });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="admit-cards.pdf"' });
+    res.send(pdf);
+  } catch (err) { next(err); }
+};
+
 module.exports = {
+  getAdmitCards, updateAdmitCards, downloadAdmitCards,
   createExam, getAllExams, getExamById, updateExam, deleteExam, getMarksSheet,
   enterMarks, getResults, publishResults, generateReportCard, getClassResultAnalysis
 };
