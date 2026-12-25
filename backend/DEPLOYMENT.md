@@ -211,6 +211,17 @@ The deploy workflow runs `node utils/seeder.js`. It makes 3 schools with a full 
 - New schools get a 30-day trial.
 - After the end date there are 7 grace days, then all logins of that school are locked. No data is deleted.
 
+## Online Fee Payment
+
+Each school sets this up in **School Settings → Online Fee Payment**. The money goes straight to that school.
+
+- **UPI QR:** the parent pays, then enters the 12-digit UTR. The fee is paid only after the admin or accountant checks the bank and approves it in **Fees → Online Payments**.
+- **Razorpay:** the school's own Key ID and Key Secret. The server checks Razorpay's signature and makes the receipt by itself.
+- **Webhook (needed for live use):** in the school's Razorpay dashboard, add the address shown in School Settings, with the same webhook secret, and tick `payment.authorized`, `payment.captured` and `order.paid`.
+- Secrets are stored encrypted with `PAYMENT_SECRET_KEY`, or `JWT_SECRET` when that is not set. If that value changes, every school must enter its keys again.
+- Never put Razorpay keys in this repository.
+- Refunds are made in the school's Razorpay dashboard. Then cancel the receipt in the ERP.
+
 ## Hindi
 
 - Screens: `frontend/src/utils/hi.js` holds the translations, one line each.

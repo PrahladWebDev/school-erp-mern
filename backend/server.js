@@ -89,7 +89,11 @@ app.use('/api/media', require('./utils/media').router); // pictures do not count
 app.use('/api/', limiter);
 
 // ─── Body Parsing ──────────────────────────────────────────────────────────────
-app.use(express.json({ limit: '10mb' }));
+// Razorpay signs the exact bytes it sends, so those are kept for its webhook
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, res, buf) => { if (/^\/api\/public\/razorpay\//.test(req.originalUrl)) req.rawBody = buf; }
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(mongoSanitize());
 app.use(compression());

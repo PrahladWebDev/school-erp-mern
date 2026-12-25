@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { schoolAPI, authAPI, API_BASE, media } from '../../api';
 import { Card, PageLoader } from '../../components/common';
 import { Field } from '../../components/common/forms';
+import PaymentSettingsCard from '../../components/common/PaymentSettingsCard';
 import { nextYear } from '../../utils/helpers';
 import { fetchMe } from '../../store/slices/authSlice';
 import toast from 'react-hot-toast';
@@ -156,6 +157,8 @@ export default function SchoolSettingsPage() {
           {F({ label: 'Library fine per day (₹)', k: 'libraryFinePerDay', type: 'number', min: 0 })}
         </div>
       </Card>
+
+      <PaymentSettingsCard />
 
       <Card title="Attendance by Card or Machine" className="mt-4">
         <div className="form-grid">

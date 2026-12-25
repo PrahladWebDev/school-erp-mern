@@ -6,6 +6,7 @@ const { protect, restrictTo } = require('../middleware/authMiddleware');
 const { uploadSchoolLogo } = require('../config/cloudinary');
 const AppError = require('../utils/AppError');
 const billing = require('../controllers/billingController');
+const online = require('../controllers/onlinePaymentController');
 const { createKey } = require('../controllers/deviceController');
 const AuditLog = require('../models/global/AuditLog');
 const auditMiddleware = require('../middleware/auditMiddleware');
@@ -53,6 +54,8 @@ router.post('/my-school/logo', restrictTo('school_admin','super_admin'), uploadS
 // Subscription: open even when the school is locked, so the admin can see why
 router.get('/my-subscription', restrictTo('school_admin'), billing.getMySubscription);
 router.get('/invoices/:number', restrictTo('school_admin'), billing.getInvoicePdf);
+router.get('/payment-settings', restrictTo('school_admin'), online.getSettings);
+router.put('/payment-settings', restrictTo('school_admin'), online.saveSettings);
 router.post('/device-key', restrictTo('school_admin'), createKey);
 
 // Who changed what in this school

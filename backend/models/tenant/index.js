@@ -10,6 +10,7 @@ const {
   TimetableModel, ExpenseModel, ScholarshipModel
 } = require('./Misc');
 const NotificationModel = require('./Notification');
+const OnlinePaymentModel = require('./OnlinePayment');
 const {
   TicketModel, VisitorModel, GatePassModel, FinalReportModel, CoScholasticModel
 } = require('./FrontDesk');
@@ -45,6 +46,7 @@ const getTenantModels = (connection) => {
     BookIssue: BookIssueModel(connection),
     TransportRoute: TransportRouteModel(connection),
     Receipt: ReceiptModel(connection),
+    OnlinePayment: OnlinePaymentModel(connection),
     Ticket: TicketModel(connection),
     Visitor: VisitorModel(connection),
     GatePass: GatePassModel(connection),

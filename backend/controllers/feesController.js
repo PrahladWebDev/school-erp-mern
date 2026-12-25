@@ -500,6 +500,7 @@ const getFeeCollectionReport = async (req, res, next) => {
 };
 
 module.exports = {
+  collect, // also used for online payments
   createFeeStructure, getAllFeeStructures, updateFeeStructure, deleteFeeStructure,
   assignFeeToStudent, collectPayment, collectMultiple, getStudentFees, updateConcession, deleteFeeRecord,
   getPendingFees, getDefaulters, sendReminders, getFeeReceipt, cancelReceipt, getDayBook, getFeeCollectionReport

@@ -162,6 +162,8 @@ export const schoolAPI = {
   updateSchool:(data) => api.put('/schools/my-school', data),
   getSubscription: () => api.get('/schools/my-subscription'),
   getInvoice:  (number) => api.get(`/schools/invoices/${number}`, { responseType: 'blob' }),
+  getPaymentSettings: () => api.get('/schools/payment-settings'),
+  savePaymentSettings: (data) => api.put('/schools/payment-settings', data),
   createDeviceKey: () => api.post('/schools/device-key'),
   getActivity: (params) => api.get('/schools/activity-log', { params }),
   uploadLogo:  (formData) => api.post('/schools/my-school/logo', formData, {
@@ -256,6 +258,17 @@ export const feesAPI = {
   getPendingFees:     (params) => api.get('/fees/pending', { params }),
   getCollectionReport:(params) => api.get('/fees/collection-report', { params }),
   getReceipt:         (receiptNo) => api.get(`/fees/receipt/${receiptNo}`, { responseType: 'blob' }),
+  // Paying online
+  getPayOptions:      ()       => api.get('/fees/online/options'),
+  getMyOnline:        (studentId) => api.get(`/fees/online/student/${studentId}`),
+  startUpi:           (studentId, feePaymentIds) => api.post('/fees/online/upi', { studentId, feePaymentIds }),
+  sendUtr:            (id, utr) => api.post(`/fees/online/${id}/utr`, { utr }),
+  startRazorpay:      (studentId, feePaymentIds) => api.post('/fees/online/razorpay', { studentId, feePaymentIds }),
+  verifyRazorpay:     (id, data) => api.post(`/fees/online/${id}/verify`, data),
+  checkOnline:        (id)     => api.post(`/fees/online/${id}/check`),
+  getOnline:          (params) => api.get('/fees/online', { params }),
+  approveOnline:      (id)     => api.post(`/fees/online/${id}/approve`),
+  rejectOnline:       (id, reason) => api.post(`/fees/online/${id}/reject`, { reason }),
 };
 
 // ─── Exam API ──────────────────────────────────────────────────────────────────

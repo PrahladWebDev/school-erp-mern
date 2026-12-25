@@ -5,7 +5,8 @@ import toast from 'react-hot-toast';
 import { feesAPI, examAPI, finalReportAPI, leaveAPI, timetableAPI, libraryAPI, studentAPI } from '../../api';
 import { Card, PageLoader, EmptyState, ProgressBar, Modal } from '../../components/common';
 import { Field, useChildren, ChildPicker, NoChild } from '../../components/common/forms';
-import PayModal from '../../components/common/PayModal';
+import FeePayModal from '../../components/common/FeePayModal';
+import { ONLINE_STATUS } from '../admin/OnlinePayments';
 import { inr, fmtDate, fmtDateTime, titleCase, errMsg, downloadPdf } from '../../utils/helpers';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -30,36 +31,57 @@ function ParentWrap({ title, children }) {
 const FEE_COLOR = { paid: 'success', partial: 'warning', pending: 'info', overdue: 'danger', waived: 'gray' };
 function Fees({ studentId }) {
   const [data, setData] = useState(null);
-  const [pay, setPay] = useState(null);
-  useEffect(() => {
-    setData(null);
-    feesAPI.getStudentFees(studentId).then(r => setData(r.data.data)).catch(err => { toast.error(errMsg(err, 'Failed to load fees')); setData({ fees: [], receipts: [], summary: {} }); });
+  const [pay, setPay] = useState(null); // the fees being paid
+  const [options, setOptions] = useState(null);
+  const [online, setOnline] = useState([]);
+  const load = useCallback(() => {
+    feesAPI.getMyOnline(studentId).then(r => setOnline(r.data.data.payments)).catch(() => {});
+    return feesAPI.getStudentFees(studentId).then(r => setData(r.data.data)).catch(err => { toast.error(errMsg(err, 'Failed to load fees')); setData({ fees: [], receipts: [], summary: {} }); });
   }, [studentId]);
+  useEffect(() => { setData(null); setOnline([]); load(); }, [load]);
+  useEffect(() => { feesAPI.getPayOptions().then(r => setOptions(r.data.data)).catch(() => {}); }, []);
   if (!data) return <PageLoader />;
   const { fees, receipts, summary } = data;
+  const checking = new Set(online.filter(o => ['pending', 'processing', 'review'].includes(o.status)).flatMap(o => o.items.map(i => i.feePaymentId)));
+  const canPay = options?.upi || options?.razorpay;
+  const payable = fees.filter(f => f.dueAmount > 0 && !checking.has(f._id));
+  const check = async (o) => {
+    try { toast((await feesAPI.checkOnline(o._id)).data.message); load(); } catch (err) { toast.error(errMsg(err)); }
+  };
   return <>
     <div className="grid-3 mb-4">
       <div className="stat-card"><div className="stat-info"><div className="stat-value" style={{ color: 'var(--danger)' }}>{inr(summary.overdueAmount)}</div><div className="stat-label">Overdue now</div></div></div>
       <div className="stat-card"><div className="stat-info"><div className="stat-value">{inr(summary.dueAmount)}</div><div className="stat-label">Total due</div></div></div>
       <div className="stat-card"><div className="stat-info"><div className="stat-value" style={{ color: 'var(--success)' }}>{inr(summary.paidAmount)}</div><div className="stat-label">Paid</div></div></div>
     </div>
-    {!fees.length ? <EmptyState icon="💳" title="No fees yet" /> : <Card title="Fees" action={summary.dueAmount > 0 && <button className="btn btn-primary btn-sm" onClick={() => setPay({ amount: summary.dueAmount, label: 'Total due' })}>Pay All</button>}>
+    {!fees.length ? <EmptyState icon="💳" title="No fees yet" /> : <Card title="Fees" action={canPay && payable.length > 1 && <button className="btn btn-primary btn-sm" onClick={() => setPay(payable.slice(0, 60))}>Pay Several</button>}>
+      {options && !canPay && summary.dueAmount > 0 && <div className="note note-info">Please pay at the school office. This school does not take online payments yet.</div>}
       <div className="table-wrapper"><table>
         <thead><tr><th>Fee</th><th>Amount</th><th>Paid</th><th>Due</th><th>Due date</th><th>Status</th><th /></tr></thead>
         <tbody>{fees.map(f => (
           <tr key={f._id}><td><strong>{f.feeLabel || titleCase(f.feeType)}</strong>{f.discount > 0 && <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>Concession {inr(f.discount)}</div>}</td>
             <td>{inr(f.totalAmount + (f.lateFee || 0))}</td><td>{inr(f.paidAmount)}</td><td><strong>{inr(f.dueAmount)}</strong></td><td>{fmtDate(f.dueDate)}</td>
             <td><span className={`badge badge-${FEE_COLOR[f.status]}`}>{f.status}</span></td>
-            <td>{f.dueAmount > 0 && <button className="btn btn-primary btn-sm" onClick={() => setPay({ amount: f.dueAmount, label: f.feeLabel || titleCase(f.feeType) })}>Pay</button>}</td></tr>
+            <td>{checking.has(f._id) ? <span className="badge badge-warning">Being checked</span> : canPay && f.dueAmount > 0 && <button className="btn btn-primary btn-sm" onClick={() => setPay([f])}>Pay</button>}</td></tr>
         ))}</tbody></table></div>
     </Card>}
+    {online.length > 0 && <Card title="Online Payments" className="mt-4">{online.map(o => (
+      <div key={o._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
+        <div><strong>{inr(o.amount)}</strong> · {o.items.map(i => i.label).join(', ')}
+          <div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{fmtDateTime(o.createdAt)}{(o.utr || o.paymentId) && <> · <span translate="no">{o.utr || o.paymentId}</span></>}</div>
+          {o.status === 'rejected' && o.note && <div style={{ fontSize: '0.9rem', color: 'var(--danger)' }}>{o.note}</div>}
+          {o.status === 'review' && <div style={{ fontSize: '0.9rem', color: 'var(--danger)' }}>Your money was received. The school office will update the fee. Please do not pay again.</div>}</div>
+        <div className="row-actions"><span className={`badge badge-${ONLINE_STATUS[o.status][1]}`}>{ONLINE_STATUS[o.status][0]}</span>
+          {o.status === 'created' && <button className="btn btn-ghost btn-sm" onClick={() => check(o)}>Check</button>}</div>
+      </div>
+    ))}</Card>}
     {receipts.length > 0 && <Card title="Receipts" className="mt-4">{receipts.map(r => (
       <div key={r._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--gray-100)' }}>
         <div><strong>{r.receiptNumber}</strong> · {inr(r.totalAmount)}<div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{fmtDateTime(r.paymentDate)} · {titleCase(r.paymentMode)}{r.status === 'cancelled' && ' · cancelled'}</div></div>
         <button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(feesAPI.getReceipt(r.receiptNumber), `${r.receiptNumber}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> Download</button>
       </div>
     ))}</Card>}
-    <PayModal open={!!pay} {...pay} onClose={() => setPay(null)} />
+    {pay && <FeePayModal studentId={studentId} fees={pay} options={options} onClose={() => setPay(null)} onChanged={load} />}
   </>;
 }
 

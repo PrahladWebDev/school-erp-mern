@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { feesAPI, classAPI } from '../../api';
 import { Card, PageLoader, SearchInput, Pagination, Modal, Tabs } from '../../components/common';
 import { Field, StudentPicker } from '../../components/common/forms';
+import OnlinePayments from './OnlinePayments';
 import { inr, fmtDate, fmtDateTime, todayStr, titleCase, errMsg, downloadCsv, downloadPdf } from '../../utils/helpers';
 
 const FEE_TYPES = ['tuition_fee', 'admission_fee', 'exam_fee', 'sports_fee', 'library_fee', 'lab_fee', 'transport_fee', 'hostel_fee', 'computer_fee', 'activity_fee', 'other'];
@@ -16,7 +17,7 @@ const STATUS_COLOR = { pending: 'info', partial: 'warning', overdue: 'danger', p
 const newItem = () => ({ feeType: 'tuition_fee', label: 'Tuition Fee', amount: '', frequency: 'monthly' });
 const TABS = [
   { key: 'pending', label: '💰 Unpaid Fees' }, { key: 'defaulters', label: '⚠️ Defaulters' },
-  { key: 'daybook', label: '📒 Day Book' }, { key: 'structures', label: '📋 Fee Structures' }
+  { key: 'online', label: '📱 Online Payments' }, { key: 'daybook', label: '📒 Day Book' }, { key: 'structures', label: '📋 Fee Structures' }
 ];
 
 const Empty = ({ cols, children }) => <tr><td colSpan={cols} style={{ textAlign: 'center', color: 'var(--gray-500)', padding: 32 }}>{children}</td></tr>;
@@ -53,7 +54,7 @@ export default function FeesPage() {
         setDefaulters((await feesAPI.getDefaulters({ classId: filters.classId || undefined })).data.data);
         setChosen([]);
       } else if (tab === 'daybook') setDayBook((await feesAPI.getDayBook(range)).data.data);
-      else await loadStructures();
+      else if (tab === 'structures') await loadStructures(); // the online tab loads itself
     } catch (err) { toast.error(errMsg(err, 'Failed to load fees')); }
     finally { setLoading(false); }
   }, [tab, filters, range, year, loadStructures]);
@@ -148,7 +149,7 @@ export default function FeesPage() {
         </div></div>
       )}
 
-      {loading ? <PageLoader /> : tab === 'pending' ? (
+      {loading ? <PageLoader /> : tab === 'online' ? <OnlinePayments /> : tab === 'pending' ? (
         <Card title={`${pending.pagination.total || 0} unpaid fees · ${inr(pending.totalDueAmount)}`}>
           <div className="table-wrapper"><table>
             <thead><tr><th>Student</th><th>Class</th><th>Fee</th><th>Total</th><th>Paid</th><th>Due</th><th>Due date</th><th>Status</th><th /></tr></thead>
