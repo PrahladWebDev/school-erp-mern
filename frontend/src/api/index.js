@@ -140,6 +140,9 @@ export const superAdminAPI = {
   getSchoolById:      (id)     => api.get(`/super-admin/schools/${id}`),
   updateSchool:       (id, data) => api.put(`/super-admin/schools/${id}`, data),
   updateSchoolStatus: (id, data) => api.patch(`/super-admin/schools/${id}/status`, data),
+  resetSchoolAdmin:   (id)     => api.post(`/super-admin/schools/${id}/reset-admin`),
+  getPlatformInfo:    ()       => api.get('/super-admin/platform-info'),
+  savePlatformInfo:   (data)   => api.put('/super-admin/platform-info', data),
   updateSubscription: (id, data) => api.put(`/super-admin/schools/${id}/subscription`, data),
   getUsers:           (params) => api.get('/super-admin/users', { params }),
   getAuditLogs:       (params) => api.get('/super-admin/audit-logs', { params }),
@@ -160,6 +163,7 @@ export const superAdminAPI = {
 export const schoolAPI = {
   getMySchool: ()     => api.get('/schools/my-school'),
   updateSchool:(data) => api.put('/schools/my-school', data),
+  getHowToPay: (plan, cycle) => api.get('/schools/my-subscription/how-to-pay', { params: { plan, cycle } }),
   getSubscription: () => api.get('/schools/my-subscription'),
   getInvoice:  (number) => api.get(`/schools/invoices/${number}`, { responseType: 'blob' }),
   getPaymentSettings: () => api.get('/schools/payment-settings'),
@@ -383,6 +387,7 @@ export const enquiryAPI = {
 };
 export const publicAPI = { // no login
   getDemoLogins: ()       => api.get('/public/demo-logins'),
+  getAbout:  ()           => api.get('/public/about'),
   getSchool: (code)       => api.get(`/public/schools/${encodeURIComponent(code)}`),
   apply:     (code, data) => api.post(`/public/schools/${encodeURIComponent(code)}/apply`, data),
 };

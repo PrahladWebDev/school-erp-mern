@@ -50,9 +50,11 @@ const SCHEMAS = {
     schoolCode: Joi.string().uppercase().optional()
   }),
 
+  // `email` is the login box: an email or a mobile number (utils/loginId.js)
   login: Joi.object({
-    email: Joi.string().email().required(),
-    password: Joi.string().required()
+    email: Joi.string().trim().max(254).required().messages({ 'any.required': 'Enter your email or mobile number', 'string.empty': 'Enter your email or mobile number' }),
+    password: Joi.string().max(200).required(),
+    accountId: Joi.string().hex().length(24).optional()
   }),
 
   // Student

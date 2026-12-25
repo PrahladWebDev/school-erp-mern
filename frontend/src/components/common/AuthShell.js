@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { School } from 'lucide-react';
 import LangSwitch from './LangSwitch';
+import PolicyLinks from './PolicyLinks';
 
 export const Brand = () => (
   <Link to="/" className="brand"><span className="brand-mark"><School size={20} aria-hidden="true" /></span><span>School ERP</span></Link>
@@ -18,6 +19,7 @@ export default function AuthShell({ title, text, children, side }) {
           {text && <p className="auth-text">{text}</p>}
           {children}
         </main>
+        <PolicyLinks />
       </div>
       {side && <aside className="auth-side">{side}</aside>}
     </div>

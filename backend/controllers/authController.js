@@ -11,6 +11,9 @@ const { subscriptionState } = require('../utils/subscription');
 const { sendEmail, isEmailConfigured } = require('../services/emailService');
 const { getTenantConnection } = require('../config/database');
 const getTenantModels = require('../models/tenant/index');
+const { notify } = require('../services/notificationService');
+const { readLogin, isMadeUpEmail } = require('../utils/loginId');
+const { ADMIN_ROLES } = require('../utils/access');
 
 // ─── Helper: Send Token Response ──────────────────────────────────────────────
 const sendTokenResponse = async (user, statusCode, res, message = 'Success') => {
@@ -47,25 +50,32 @@ const sendTokenResponse = async (user, statusCode, res, message = 'Success') => 
 // ─── @POST /api/auth/login ─────────────────────────────────────────────────────
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { password, accountId } = req.body;
+    const who = readLogin(req.body.email); // the box is called email, but takes a mobile number too
 
-    if (!email || !password) {
-      return next(new AppError('Email and password are required', 400));
+    if (!password) return next(new AppError('Password is required', 400));
+    if (!who.email && !who.mobile) return next(new AppError('Enter your email or 10-digit mobile number', 400));
+
+    // An email belongs to one login. A mobile number can belong to several: a
+    // father and his child, or a parent with children in two schools.
+    const found = await User.find(who).select('+password +refreshToken').limit(10);
+    let matches = [];
+    for (const u of found) if (await u.comparePassword(password)) matches.push(u);
+    if (matches.some(u => u.isActive)) matches = matches.filter(u => u.isActive);
+    if (accountId) matches = matches.filter(u => String(u._id) === accountId);
+    if (!matches.length) {
+      return next(new AppError(who.mobile ? 'Invalid mobile number or password' : 'Invalid email or password', 401));
     }
-
-    // Find user with password
-    const user = await User.findOne({ email: email.toLowerCase().trim() })
-      .select('+password +refreshToken');
-
-    if (!user) {
-      return next(new AppError('Invalid email or password', 401));
+    if (matches.length > 1) {
+      // Only somebody who knows the password of all of them gets to choose
+      const schools = await School.find({ _id: { $in: matches.map(u => u.schoolId) } }).select('name').lean();
+      const nameOf = new Map(schools.map(x => [String(x._id), x.name]));
+      return res.json({
+        success: true, message: 'Choose an account',
+        data: { choose: matches.map(u => ({ id: u._id, name: u.name, role: u.role, school: nameOf.get(String(u.schoolId)) || '' })) }
+      });
     }
-
-    // Verify password
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) {
-      return next(new AppError('Invalid email or password', 401));
-    }
+    const user = matches[0];
 
     // Check active
     if (!user.isActive) {
@@ -205,36 +215,44 @@ const changePassword = async (req, res, next) => {
 };
 
 // ─── @POST /api/auth/forgot-password ──────────────────────────────────────────
-const forgotPassword = async (req, res, next) => {
-  try {
-    const { email } = req.body;
-    if (!email) return next(new AppError('Email is required', 400));
-
-    // The same answer whether or not the account exists
-    const answer = {
-      success: true,
-      message: 'If that email is registered, a reset link has been sent to it.'
-    };
-
-    const user = await User.findOne({ email: String(email).toLowerCase().trim() });
-    if (!user || !user.isActive || user.isDemo) return res.json(answer);
-
+// People with a real email get a link. For the others the school office is told,
+// because nothing sent to a made-up email would ever arrive.
+const helpWithPassword = async (user) => {
+  if (isEmailConfigured() && !isMadeUpEmail(user)) {
     const resetToken = user.generatePasswordResetToken();
     await user.save({ validateBeforeSave: false });
-
     const link = `${(process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/$/, '')}/reset-password/${resetToken}`;
-    if (isEmailConfigured()) {
-      // Not awaited: the response time must not reveal whether the account exists
-      sendEmail({
-        to: user.email,
-        subject: 'Reset your School ERP password',
-        text: `Hello ${user.name},\n\nOpen this link to set a new password (valid for 30 minutes):\n${link}\n\nIf you did not ask for this, ignore this email.`
-      }).catch(err => logger.error('Password reset email failed:', err));
-    } else {
-      logger.warn('Password reset requested, but SMTP is not configured in .env, so no email was sent.');
-    }
+    await sendEmail({
+      to: user.email,
+      subject: 'Reset your School ERP password',
+      text: `Hello ${user.name},\n\nOpen this link to set a new password (valid for 30 minutes):\n${link}\n\nIf you did not ask for this, ignore this email.`
+    });
+    return;
+  }
+  if (!user.schoolId || ADMIN_ROLES.includes(user.role)) {
+    logger.warn('Password reset requested by an admin, but SMTP is not configured in .env, so no email was sent.');
+    return;
+  }
+  const school = await School.findOne({ _id: user.schoolId, status: 'active' }).select('+dbUri').lean();
+  if (!school) return;
+  const tenantDb = getTenantModels(await getTenantConnection(school._id, school.dbUri));
+  const title = 'Forgot Password';
+  // Once a day per person is enough
+  if (await tenantDb.Notification.exists({ title, relatedId: user._id, createdAt: { $gt: new Date(Date.now() - 86400000) } })) return;
+  await notify(tenantDb, {
+    title, type: 'general', priority: 'high', recipientRoles: ['school_admin'], relatedId: user._id, schoolId: String(school._id),
+    message: `${user.name} (${user.role.replace('_', ' ')}, ${user.mobile || user.email}) asked for a new password. Check that it is really this person, then reset it on the student, teacher or staff login page.`
+  });
+};
 
-    res.json({ ...answer, ...(process.env.NODE_ENV === 'development' && { resetToken }) });
+const forgotPassword = async (req, res, next) => {
+  try {
+    const who = readLogin(req.body.email);
+    if (!who.email && !who.mobile) return next(new AppError('Enter your email or 10-digit mobile number', 400));
+    const users = (await User.find({ ...who, isActive: true }).limit(10)).filter(u => !u.isDemo);
+    // Not awaited: neither the answer nor its speed tells whether the account exists
+    users.forEach(u => helpWithPassword(u).catch(err => logger.error('Password help failed:', err)));
+    res.json({ success: true, message: 'If this login exists, a reset link was emailed or the school office was told.' });
   } catch (err) {
     next(err);
   }

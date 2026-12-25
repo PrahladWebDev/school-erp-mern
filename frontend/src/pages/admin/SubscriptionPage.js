@@ -3,7 +3,7 @@ import { Icon } from '../../components/common/Icon';
 import toast from 'react-hot-toast';
 import { schoolAPI } from '../../api';
 import { Card, PageLoader, ProgressBar } from '../../components/common';
-import PayModal from '../../components/common/PayModal';
+import PlanPayModal from '../../components/common/PlanPayModal';
 import { inr, fmtDate, titleCase, errMsg, downloadPdf } from '../../utils/helpers';
 
 const STATUS = { active: ['Active', 'success'], expiring: ['Ending soon', 'warning'], grace: ['Expired, grace period', 'danger'], expired: ['Expired', 'danger'] };
@@ -33,7 +33,7 @@ export default function SubscriptionPage() {
           <div key={p._id} className="card" style={{ border: p._id === current.planName ? '2px solid var(--primary)' : '1px solid var(--gray-200)' }}>
             <strong>{p.name}</strong><div style={{ fontSize: '1.4rem', fontWeight: 700, margin: '6px 0' }}>{inr(p[`${cycle}Price`])}</div>
             <div style={{ fontSize: '0.95rem', color: 'var(--gray-500)', marginBottom: 12 }}>{p.maxStudents} <span>students</span> · {p.maxTeachers} <span>teachers</span></div>
-            {p[`${cycle}Price`] > 0 && <button className="btn btn-primary btn-sm" disabled={usage.students > p.maxStudents} onClick={() => setPay({ amount: p[`${cycle}Price`], label: `${p.name} · ${titleCase(cycle)}` })}>Pay</button>}
+            {p[`${cycle}Price`] > 0 && <button className="btn btn-primary btn-sm" disabled={usage.students > p.maxStudents} onClick={() => schoolAPI.getHowToPay(p._id, cycle).then(r => setPay(r.data.data)).catch(err => toast.error(errMsg(err)))}>How to Pay</button>}
           </div>))}</div>
         <p style={{ fontSize: '0.92rem', color: 'var(--gray-500)', marginTop: 12 }}>The plan starts when the ERP provider records your payment.</p>
       </Card>
@@ -41,7 +41,7 @@ export default function SubscriptionPage() {
         <thead><tr><th>Receipt</th><th>Plan</th><th>Period</th><th>Amount</th><th /></tr></thead>
         <tbody>{invoices.map(i => <tr key={i._id}><td>{i.invoiceNumber}</td><td>{i.planName}</td><td>{fmtDate(i.periodStart)} – {fmtDate(i.periodEnd)}</td><td><strong>{inr(i.amount)}</strong></td>
           <td><button className="btn btn-ghost btn-sm" onClick={() => downloadPdf(schoolAPI.getInvoice(i.invoiceNumber), `${i.invoiceNumber}.pdf`).catch(err => toast.error(errMsg(err)))}><Icon e="📄" size={16} /> PDF</button></td></tr>)}</tbody></table></div></Card>}
-      <PayModal open={!!pay} {...pay} onClose={() => setPay(null)} />
+      {pay && <PlanPayModal data={pay} onClose={() => setPay(null)} />}
     </div>
   );
 }

@@ -8,7 +8,7 @@ const AppError = require('../utils/AppError');
 const { logger } = require('../utils/logger');
 const { Plan } = require('../models/global/Billing');
 const { addDays, todayKey } = require('../utils/dates');
-const { searchRegex } = require('../utils/helpers');
+const { searchRegex, genPassword } = require('../utils/helpers');
 const {  buildTenantDbUri } = require('../config/database');
 
 // ─── @POST /api/super-admin/schools ───────────────────────────────────────────
@@ -186,6 +186,24 @@ const updateSchoolStatus = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+};
+
+// ─── @POST /api/super-admin/schools/:id/reset-admin ──────────────────────────
+// For a school admin who is locked out. The new password is shown once.
+const resetSchoolAdmin = async (req, res, next) => {
+  try {
+    const school = await School.findById(req.params.id).select('name schoolCode adminUserId').lean();
+    if (!school) return next(new AppError('School not found', 404));
+    const admins = await User.find({ schoolId: school._id, role: 'school_admin' }).sort({ createdAt: 1 });
+    const admin = admins.find(u => String(u._id) === String(school.adminUserId)) || admins[0];
+    if (!admin) return next(new AppError('This school has no admin login', 404));
+    const password = genPassword('Admin');
+    admin.password = password; // saving also ends the old sessions
+    admin.mustChangePassword = true;
+    await admin.save();
+    logger.info(`Admin password of ${school.schoolCode} reset by super admin`);
+    res.json({ success: true, message: 'New admin password created', data: { credentials: { name: admin.name, role: 'school admin', email: admin.email, password } } });
+  } catch (err) { next(err); }
 };
 
 // ─── @PUT /api/super-admin/schools/:id/subscription ───────────────────────────
@@ -516,6 +534,7 @@ const migrateAllDbUris = async (req, res, next) => {
 };
 
 module.exports = {
+  resetSchoolAdmin,
   createSchool, getAllSchools, getSchoolById,
   updateSchool, updateSchoolStatus, updateSubscription,
   getDashboard, getAuditLogs, getAllUsers, syncAllStats,

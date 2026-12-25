@@ -9,6 +9,31 @@ import { inr, fmtDate, dateInput, titleCase, errMsg, downloadPdf } from '../../u
 const STATUS = { active: ['Active', 'success'], expiring: ['Ending soon', 'warning'], grace: ['Grace period', 'danger'], expired: ['Locked', 'danger'] };
 const MODES = ['upi', 'bank_transfer', 'cash', 'cheque', 'online'].map(m => ({ value: m, label: titleCase(m) }));
 
+// Shown on the contact and policy pages, and to schools paying for a plan
+function YourDetails() {
+  const [f, setF] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { superAdminAPI.getPlatformInfo().then(r => setF(r.data.data.info)).catch(err => toast.error(errMsg(err))); }, []);
+  if (!f) return <PageLoader />;
+  const field = (k) => ({ value: f[k], onChange: v => setF(x => ({ ...x, [k]: v })) });
+  const save = async () => {
+    setSaving(true);
+    try { toast.success((await superAdminAPI.savePlatformInfo(f)).data.message); } catch (err) { toast.error(errMsg(err)); } finally { setSaving(false); }
+  };
+  return <>
+    <div className="note note-info">Everybody can see the name, email, phone and address on the Contact page. Schools see the UPI ID when they pay for a plan.</div>
+    <div className="form-grid">
+      <Field label="Business or your name" {...field('businessName')} />
+      <Field label="Email" type="email" {...field('contactEmail')} />
+      <Field label="Phone" type="tel" {...field('contactPhone')} />
+      <Field label="Address" {...field('address')} />
+      <Field label="Your UPI ID" {...field('upiId')} placeholder="name@sbi" />
+      <Field label="Name on the UPI account" {...field('upiName')} />
+    </div>
+    <button className="btn btn-primary mb-4" disabled={saving} onClick={save}>{saving ? 'Saving...' : 'Save'}</button>
+  </>;
+}
+
 export default function BillingPage() {
   const [data, setData] = useState(null);
   const [tab, setTab] = useState('schools');
@@ -36,8 +61,8 @@ export default function BillingPage() {
     <div>
       <div className="page-header"><div className="page-header-left"><h1>Billing</h1><p>Plans, renewals and payments of all schools</p></div></div>
       {attention > 0 && <div className="note note-warning">{attention === 1 ? '1 school needs' : `${attention} schools need`} a renewal now or soon.</div>}
-      <Tabs tabs={[{ key: 'schools', label: '🏫 Schools' }, { key: 'plans', label: '📦 Plans' }, { key: 'invoices', label: '🧾 Payments' }]} activeTab={tab} onTab={setTab} />
-      <Card><div className="table-wrapper">
+      <Tabs tabs={[{ key: 'schools', label: '🏫 Schools' }, { key: 'plans', label: '📦 Plans' }, { key: 'invoices', label: '🧾 Payments' }, { key: 'details', label: '👤 Your Details' }]} activeTab={tab} onTab={setTab} />
+      <Card>{tab === 'details' && <YourDetails />}<div className="table-wrapper">
         {tab === 'schools' && <table><thead><tr><th>School</th><th>Plan</th><th>Students</th><th>Ends on</th><th>Status</th><th /></tr></thead>
           <tbody>{data.schools.map(s => <tr key={s._id}>
             <td><strong>{s.name}</strong><div style={{ fontSize: '0.9rem', color: 'var(--gray-500)' }}>{s.schoolCode} · {s.adminEmail}</div></td>

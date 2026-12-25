@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { publicAPI, media } from '../../api';
 import { PageLoader } from '../../components/common';
@@ -61,6 +61,7 @@ export default function ApplyPage() {
               </div>
               {/* Bots fill this in; people never see it */}
               <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.website} onChange={e => set('website')(e.target.value)} style={{ position: 'absolute', left: -9999 }} />
+              <p style={{ fontSize: '0.92rem', color: 'var(--gray-500)' }}>By sending this form you allow the school to use these details for the admission. <Link to="/privacy" target="_blank" style={{ textDecoration: 'underline' }}>Privacy Policy</Link></p>
               <button className="btn btn-primary btn-lg w-full" style={{ justifyContent: 'center' }} disabled={saving}>{saving ? 'Sending...' : 'Send Application'}</button>
             </form>
           )}

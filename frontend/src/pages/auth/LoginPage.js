@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { loginUser, clearError } from '../../store/slices/authSlice';
 import AuthShell from '../../components/common/AuthShell';
 import DemoLogins from '../../components/common/DemoLogins';
-import { homePath } from '../../utils/roles';
+import { homePath, ROLE_LABELS } from '../../utils/roles';
 
 // The demo list shows only when REACT_APP_SHOW_DEMO=true. Before a real school
 // uses this site, remove that line from .env.production and set SEED_DEMO=false
@@ -19,6 +19,7 @@ export default function LoginPage() {
   const { loading, error, isAuthenticated, user } = useSelector(s => s.auth);
   const [form, setForm] = useState({ email: '', password: '' });
   const [show, setShow] = useState(false);
+  const [accounts, setAccounts] = useState(null);
 
   useEffect(() => { if (isAuthenticated && user) navigate(homePath(user.role), { replace: true }); }, [isAuthenticated, user, navigate]);
   useEffect(() => { if (error) { toast.error(error); dispatch(clearError()); } }, [error, dispatch]);
@@ -30,16 +31,32 @@ export default function LoginPage() {
   };
   const submit = (e) => {
     e.preventDefault();
-    if (!form.email || !form.password) return toast.error('Email and password are required');
-    dispatch(loginUser(form));
+    if (!form.email || !form.password) return toast.error('Mobile number or email, and password are required');
+    login();
   };
+  // The same mobile and password can open several logins (two schools, or parent and student)
+  const login = (accountId) => dispatch(loginUser({ ...form, ...(accountId && { accountId }) }))
+    .then(({ payload }) => { if (payload?.choose) setAccounts(payload.choose); });
+
+  if (accounts) {
+    return (
+      <AuthShell title="Choose an account" text="This mobile number is used for more than one login.">
+        {accounts.map(a => (
+          <button key={a.id} type="button" className="pick-account" disabled={loading} onClick={() => login(a.id)}>
+            <strong translate="no">{a.name}</strong><span><span>{ROLE_LABELS[a.role]}</span>{a.school && <span translate="no"> · {a.school}</span>}</span>
+          </button>
+        ))}
+        <p className="auth-link"><button type="button" className="btn btn-ghost" onClick={() => setAccounts(null)}>Back to Login</button></p>
+      </AuthShell>
+    );
+  }
 
   return (
-    <AuthShell title="Log in to your school" text="Use the email and password your school gave you." side={SHOW_DEMO && <DemoLogins disabled={loading} onPick={demoLogin} />}>
+    <AuthShell title="Log in to your school" text="Use your mobile number or email, and the password your school gave you." side={SHOW_DEMO && <DemoLogins disabled={loading} onPick={demoLogin} />}>
       <form onSubmit={submit}>
         <div className="form-group">
-          <label className="form-label" htmlFor="email">Email</label>
-          <input id="email" className="form-input" type="email" value={form.email} autoComplete="email" required onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
+          <label className="form-label" htmlFor="email">Mobile number or email</label>
+          <input id="email" className="form-input" type="text" value={form.email} autoComplete="username" autoCapitalize="none" spellCheck={false} required onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
         </div>
         <div className="form-group">
           <label className="form-label" htmlFor="password">Password</label>

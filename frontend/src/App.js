@@ -14,6 +14,7 @@ import LoginPage from './pages/auth/LoginPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import ApplyPage from './pages/public/ApplyPage';
+import PolicyPage from './pages/public/PolicyPage';
 
 // Layout
 import AppLayout from './components/layout/AppLayout';
@@ -161,6 +162,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         <Route path="/apply/:code"    element={<ApplyPage />} />
+        {['privacy', 'terms', 'refunds', 'contact'].map(p => <Route key={p} path={`/${p}`} element={<PolicyPage page={p} />} />)}
 
         {/* Root: landing page for guests, dashboard redirect once signed in */}
         <Route path="/" element={<RootRoute />} />

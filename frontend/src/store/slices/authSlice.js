@@ -5,6 +5,7 @@ import { withSession, forgetSession } from '../../utils/session';
 export const loginUser = createAsyncThunk('auth/login', async (credentials, { rejectWithValue }) => {
   try {
     const { data } = await authAPI.login(credentials);
+    if (data.data.choose) return { choose: data.data.choose }; // one mobile number, several logins
     const { user, accessToken, refreshToken } = data.data;
     forgetSession();
     localStorage.setItem('accessToken', accessToken);
@@ -44,7 +45,7 @@ const authSlice = createSlice({
   },
   extraReducers: (b) => {
     b.addCase(loginUser.pending,   (s) => { s.loading = true; s.error = null; })
-     .addCase(loginUser.fulfilled, (s, a) => { s.loading = false; s.user = a.payload.user; s.accessToken = a.payload.accessToken; s.isAuthenticated = true; s.initialized = true; })
+     .addCase(loginUser.fulfilled, (s, a) => { s.loading = false; if (a.payload.choose) return; s.user = a.payload.user; s.accessToken = a.payload.accessToken; s.isAuthenticated = true; s.initialized = true; })
      .addCase(loginUser.rejected,  (s, a) => { s.loading = false; s.error = a.payload; })
      .addCase(logoutUser.fulfilled,(s) => { s.user = null; s.school = null; s.accessToken = null; s.isAuthenticated = false; })
      .addCase(fetchMe.fulfilled,   (s, a) => { s.user = a.payload.user; s.school = withSession(a.payload.school, a.payload.user); s.initialized = true; })

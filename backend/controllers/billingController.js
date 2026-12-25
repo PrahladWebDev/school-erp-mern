@@ -4,6 +4,8 @@ const mongoose = require('mongoose');
 const AppError = require('../utils/AppError');
 const School = require('../models/global/School');
 const { Plan, SubscriptionInvoice } = require('../models/global/Billing');
+const PlatformInfo = require('../models/global/PlatformInfo');
+const { UPI_ID, upiQr } = require('../utils/upi');
 const pdfService = require('../services/pdfService');
 const { subscriptionState } = require('../utils/subscription');
 const { nextSeq, yy } = require('../utils/counter');
@@ -112,6 +114,17 @@ const listInvoices = wrap(async (req, res) => {
   res.json({ success: true, data: { invoices, pagination: pageInfo(total, page, limit) } });
 });
 
+// Your own business details: for the policy pages, and for schools paying their plan
+const getPlatformInfo = wrap(async (req, res) => res.json({ success: true, data: { info: await PlatformInfo.read() } }));
+
+const savePlatformInfo = wrap(async (req, res, next) => {
+  const set = Object.fromEntries(PlatformInfo.FIELDS.map(f => [f, String(req.body[f] ?? '').trim()]));
+  if (set.contactEmail && !/^\S+@\S+\.\S+$/.test(set.contactEmail)) return next(new AppError('Enter a valid email', 400));
+  if (set.upiId && !UPI_ID.test(set.upiId)) return next(new AppError('Enter a valid UPI ID, for example name@sbi', 400));
+  await PlatformInfo.updateOne({ _id: 'main' }, { $set: set }, { upsert: true, runValidators: true });
+  return res.json({ success: true, message: 'Your details were saved', data: { info: await PlatformInfo.read() } });
+});
+
 // ─── School admin ─────────────────────────────────────────────────────────────
 const getMySubscription = wrap(async (req, res, next) => {
   const school = await School.findById(req.user.schoolId).lean();
@@ -128,6 +141,18 @@ const getMySubscription = wrap(async (req, res, next) => {
   });
 });
 
+// How the school pays for a plan. Nothing is marked paid here: the super admin
+// records the payment on the Billing page after seeing the money.
+const getHowToPay = wrap(async (req, res, next) => {
+  const plan = (await Plan.all()).find(p => p._id === req.query.plan && p.isActive);
+  const cycle = req.query.cycle === 'monthly' ? 'monthly' : 'yearly';
+  if (!plan) return next(new AppError('Select a plan', 400));
+  const info = await PlatformInfo.read();
+  const amount = plan[`${cycle}Price`];
+  const upi = info.upiId && amount > 0 && await upiQr({ upiId: info.upiId, name: info.upiName || info.businessName || 'School ERP', amount, note: `ERP ${req.user.schoolCode} ${plan.name} ${cycle}` });
+  return res.json({ success: true, data: { amount, planName: plan.name, cycle, schoolCode: req.user.schoolCode, info, ...(upi && { upi }) } });
+});
+
 const getInvoicePdf = wrap(async (req, res, next) => {
   const filter = { invoiceNumber: req.params.number };
   if (req.user.role !== 'super_admin') filter.schoolId = req.user.schoolId;
@@ -139,4 +164,4 @@ const getInvoicePdf = wrap(async (req, res, next) => {
   res.send(pdf);
 });
 
-module.exports = { getOverview, updatePlan, renewSchool, setEndDate, listInvoices, getMySubscription, getInvoicePdf };
+module.exports = { getPlatformInfo, savePlatformInfo, getHowToPay, getOverview, updatePlan, renewSchool, setEndDate, listInvoices, getMySubscription, getInvoicePdf };

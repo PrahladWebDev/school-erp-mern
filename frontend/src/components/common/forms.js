@@ -98,6 +98,7 @@ export function CredentialsModal({ creds, warnings = [], onClose, title = '🔑 
           <div>Password: <code>{c.password}</code></div>
         </div>
       ))}
+      {creds.some(c => ['parent', 'student', 'teacher'].includes(c.role) || !c.role) && <p style={{ fontSize: '0.95rem', color: 'var(--gray-500)' }}>They can also log in with the mobile number saved for them, instead of this email.</p>}
       {creds.length > 0 && <div className="note note-warning">Save these now. The password is not shown again, and a new one must be set at first login.</div>}
     </Modal>
   );

@@ -53,6 +53,7 @@ router.post('/my-school/logo', restrictTo('school_admin','super_admin'), uploadS
 
 // Subscription: open even when the school is locked, so the admin can see why
 router.get('/my-subscription', restrictTo('school_admin'), billing.getMySubscription);
+router.get('/my-subscription/how-to-pay', restrictTo('school_admin'), billing.getHowToPay);
 router.get('/invoices/:number', restrictTo('school_admin'), billing.getInvoicePdf);
 router.get('/payment-settings', restrictTo('school_admin'), online.getSettings);
 router.put('/payment-settings', restrictTo('school_admin'), online.saveSettings);

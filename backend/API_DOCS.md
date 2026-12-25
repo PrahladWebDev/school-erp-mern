@@ -40,6 +40,7 @@ POST /auth/login
   "password": "Admin@1234"
 }
 ```
+`email` also takes a 10-digit mobile number. When several logins match that number and password, the answer has `data.choose` instead of tokens; send the same request again with `accountId`.
 ### Login Response
 ```json
 {

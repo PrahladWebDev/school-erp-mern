@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { withIcon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
 import { superAdminAPI, media } from '../../api';
 import { Card } from '../../components/common';
 import { LocationPickerMap } from '../../components/common';
+import { inr } from '../../utils/helpers';
 import toast from 'react-hot-toast';
+
+const PLAN_COLOR = { free: '#6b7280', basic: '#0284c7', standard: '#16a34a', premium: '#7c3aed', enterprise: '#b45309' };
 
 export default function CreateSchool() {
   const navigate = useNavigate();
@@ -17,7 +20,8 @@ export default function CreateSchool() {
     logo:{ url:'' }
   });
   const [saving, setSaving] = useState(false);
-  const [step, setStep] = useState(1);
+  const [plans, setPlans] = useState([]); // the same prices as the Billing page
+  useEffect(() => { superAdminAPI.getBilling().then(r => setPlans(r.data.data.plans)).catch(() => toast.error('Failed to load plans')); }, []);
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }));
   const setAddr = (key, val) => setForm(f => ({ ...f, address:{ ...f.address, [key]:val } }));
@@ -74,9 +78,8 @@ export default function CreateSchool() {
           </Card>
 
           <Card title="School Address">
-            {inputRow('Address Line 1','line1','text',false,'Street / Ward no.')}
             <div className="form-grid-2">
-              {[['village','Village/City'],['taluka','Taluka'],['district','District'],['state','State'],['pincode','Pincode']].map(([k,l]) => (
+              {[['line1','Address Line 1'],['village','Village/City'],['taluka','Taluka'],['district','District'],['state','State'],['pincode','Pincode']].map(([k,l]) => (
                 <div key={k} className="form-group">
                   <label className="form-label">{l}</label>
                   <input className="form-input" value={form.address[k]} onChange={e => setAddr(k, e.target.value)} />
@@ -117,25 +120,20 @@ export default function CreateSchool() {
 
           <Card title="Subscription Plan">
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
-              {[
-                { plan:'free',       label:'Free',       price:'₹0',   max:'50 students',  color:'#6b7280' },
-                { plan:'basic',      label:'Basic',      price:'₹499', max:'200 students', color:'#0284c7' },
-                { plan:'standard',   label:'Standard',   price:'₹999', max:'500 students', color:'#16a34a' },
-                { plan:'premium',    label:'Premium',    price:'₹1999',max:'2000 students',color:'#7c3aed' },
-              ].map(p => (
-                <div key={p.plan} onClick={() => set('subscriptionPlan', p.plan)}
-                  style={{
-                    border:`2px solid ${form.subscriptionPlan === p.plan ? p.color : 'var(--gray-200)'}`,
-                    borderRadius:10, padding:14, cursor:'pointer',
-                    background: form.subscriptionPlan === p.plan ? p.color+'10' : '#fff',
-                    transition:'all 0.15s',
-                  }}>
-                  <div style={{ fontWeight:700, color:p.color }}>{p.label}</div>
-                  <div style={{ fontSize:'1.1rem', fontWeight:600, margin:'4px 0' }}>{p.price}/mo</div>
-                  <div style={{ fontSize: '0.88rem', color:'var(--gray-400)' }}>{p.max}</div>
-                </div>
-              ))}
+              {plans.map(p => {
+                const color = PLAN_COLOR[p._id];
+                const on = form.subscriptionPlan === p._id;
+                return (
+                  <button type="button" key={p._id} onClick={() => set('subscriptionPlan', p._id)} aria-pressed={on}
+                    style={{ border: `2px solid ${on ? color : 'var(--gray-200)'}`, borderRadius: 10, padding: 14, cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit', background: on ? `${color}10` : 'var(--surface)' }}>
+                    <div style={{ fontWeight: 700, color }}>{p.name}</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 600, margin: '4px 0' }}>{inr(p.monthlyPrice)}/mo</div>
+                    <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>{p.maxStudents} students · {p.maxTeachers} teachers</div>
+                  </button>
+                );
+              })}
             </div>
+            <p style={{ fontSize: '0.92rem', color: 'var(--gray-500)', margin: '12px 0 0' }}>The first 30 days are a free trial.</p>
           </Card>
         </div>
 

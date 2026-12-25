@@ -1,6 +1,5 @@
 'use strict';
 
-const nodemailer = require('nodemailer');
 const { logger } = require('../utils/logger');
 
 let transporter = null;
@@ -16,6 +15,7 @@ const sendEmail = async ({ to, subject, html, text }) => {
     return false;
   }
   if (!transporter) {
+    const nodemailer = require('nodemailer');
     const port = parseInt(process.env.SMTP_PORT, 10) || 587;
     transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST, port, secure: port === 465,

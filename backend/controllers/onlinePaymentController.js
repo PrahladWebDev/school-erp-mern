@@ -6,7 +6,6 @@
  *   Razorpay → the server checks Razorpay's signature → done, nobody has to approve
  * Both end in settle(), which makes the same receipt as the fee counter.
  */
-const QRCode = require('qrcode');
 const mongoose = require('mongoose');
 const AppError = require('../utils/AppError');
 const School = require('../models/global/School');
@@ -21,12 +20,12 @@ const { assertStudentAccess } = require('../utils/access');
 const { seal, open } = require('../utils/secretBox');
 const { nextSeq, yy } = require('../utils/counter');
 const { pick, paginate, pageInfo, round2 } = require('../utils/helpers');
+const { UPI_ID, upiQr } = require('../utils/upi');
 const { logger } = require('../utils/logger');
 
 const wrap = (fn) => async (req, res, next) => { try { await fn(req, res, next); } catch (err) { next(err); } };
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const OFFICE = ['school_admin', 'accountant'];
-const UPI_ID = /^[a-zA-Z0-9._-]{2,100}@[a-zA-Z][a-zA-Z0-9]{1,49}$/;
 const KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]{6,40}$/;
 const isTest = (keyId) => /^rzp_test_/.test(keyId || '');
 
@@ -124,10 +123,7 @@ const startUpi = wrap(async (req, res) => {
   if (!upiReady(c)) throw new AppError('This school does not take UPI payments online yet', 400);
   const p = await start(req, 'upi');
   const name = c.upiName || req.school.name;
-  const q = { pa: c.upiId, pn: name, am: p.amount.toFixed(2), cu: 'INR', tn: `${p.reference} ${p.admissionNumber || ''}`.trim() };
-  // UPI apps want %20, not the + that URLSearchParams makes
-  const link = `upi://pay?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%40/g, '@')}`).join('&')}`;
-  const qr = await QRCode.toDataURL(link, { margin: 1, width: 440 });
+  const { link, qr } = await upiQr({ upiId: c.upiId, name, amount: p.amount, note: `${p.reference} ${p.admissionNumber || ''}`.trim() });
   await p.save();
   res.status(201).json({ success: true, data: { id: p._id, reference: p.reference, amount: p.amount, items: p.items, upiId: c.upiId, upiName: name, link, qr } });
 });

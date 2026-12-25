@@ -3,6 +3,7 @@ import { Icon } from '../../components/common/Icon';
 import { useNavigate } from 'react-router-dom';
 import { superAdminAPI } from '../../api';
 import { SearchInput, Pagination, PageLoader, EmptyState } from '../../components/common';
+import { CredentialsModal } from '../../components/common/forms';
 import toast from 'react-hot-toast';
 
 export default function SchoolsList() {
@@ -41,6 +42,13 @@ export default function SchoolsList() {
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to clear cache');
     }
+  };
+
+  const [creds, setCreds] = useState(null);
+  const resetAdmin = async (s) => {
+    if (!window.confirm(`Create a new password for the admin of ${s.name}? The current one will stop working.`)) return;
+    try { setCreds([(await superAdminAPI.resetSchoolAdmin(s._id)).data.data.credentials]); }
+    catch (err) { toast.error(err.response?.data?.message || 'Failed to reset login'); }
   };
 
   const PLAN_COLOR = { free:'#6b7280', basic:'#0284c7', standard:'#16a34a', premium:'#7c3aed', enterprise:'#f5a623' };
@@ -93,7 +101,7 @@ export default function SchoolsList() {
                     <td style={{ fontWeight:500 }}>{s.stats?.totalStudents || 0}</td>
                     <td><span className={`badge badge-${s.status==='active'?'success':s.status==='suspended'?'danger':'gray'}`}>{s.status}</span></td>
                     <td>
-                      <div style={{ display:'flex', gap:6 }}>
+                      <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
                         <button className="btn btn-sm btn-outline"
                           onClick={() => navigate(`/super-admin/schools/${s._id}/edit`)}><Icon e="✏️" size={16} /> Edit</button>
                         {s.status === 'active'
@@ -102,6 +110,7 @@ export default function SchoolsList() {
                           : <button className="btn btn-sm btn-outline"
                               onClick={() => handleStatusChange(s._id,'active')}>Activate</button>
                         }
+                        <button className="btn btn-sm btn-outline" title="New password for the school admin" onClick={() => resetAdmin(s)}><Icon e="🔑" size={16} /> Reset Login</button>
                         <button className="btn btn-sm btn-outline" title="Drop this school's cached DB connection"
                           onClick={() => handleClearCache(s._id)}><Icon e="🧹" size={16} /></button>
                       </div>
@@ -114,6 +123,7 @@ export default function SchoolsList() {
           <Pagination page={page} pages={pagination.pages} onPage={setPage} />
         </div>
       )}
+      <CredentialsModal creds={creds} onClose={() => setCreds(null)} />
     </div>
   );
 }

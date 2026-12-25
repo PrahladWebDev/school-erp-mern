@@ -4,6 +4,7 @@ const { uploadAvatar } = require('../config/cloudinary');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
+const { readLogin } = require('../utils/loginId');
 const authController = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 const { validate, SCHEMAS } = require('../middleware/validateMiddleware');
@@ -16,7 +17,10 @@ const limit = (options) => rateLimit({
 const loginLimiter = limit({
   max: 10,
   skipSuccessfulRequests: true,
-  keyGenerator: (req) => `${req.ip}|${String(req.body?.email || '').toLowerCase()}`,
+  keyGenerator: (req) => {
+    const who = readLogin(req.body?.email); // +91 or spaces must not give extra tries
+    return `${req.ip}|${who.email || who.mobile || ''}`;
+  },
   message: { success: false, message: 'Too many wrong attempts. Please try again after 15 minutes.' }
 });
 const resetLimiter = limit({

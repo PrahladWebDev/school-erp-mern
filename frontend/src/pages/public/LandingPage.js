@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Brand } from '../../components/common/AuthShell';
 import LangSwitch from '../../components/common/LangSwitch';
+import PolicyLinks from '../../components/common/PolicyLinks';
 import { Icon } from '../../components/common/Icon';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
@@ -81,7 +82,7 @@ export default function LandingPage() {
       </div></section>
 
       <section className="lp-end"><div className="lp-wrap"><h2>Open a demo school and look around</h2><Link to="/login" className="btn btn-lg">Try a demo school</Link></div></section>
-      <footer className="lp-wrap lp-foot"><Brand /><span>© {new Date().getFullYear()} School ERP</span></footer>
+      <footer className="lp-wrap lp-foot"><Brand /><PolicyLinks /><span>© {new Date().getFullYear()} School ERP</span></footer>
     </div>
   );
 }
