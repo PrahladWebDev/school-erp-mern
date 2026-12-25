@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       reset_demo:
-        description: "Reset demo data (all schools and users are backed up, then replaced)"
+        description: "Reset demo data (only the demo schools; real schools are not touched)"
         type: boolean
         default: false
 

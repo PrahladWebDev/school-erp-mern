@@ -6,6 +6,7 @@ const School = require('../models/global/School');
 const { Plan, SubscriptionInvoice } = require('../models/global/Billing');
 const PlatformInfo = require('../models/global/PlatformInfo');
 const { UPI_ID, upiQr } = require('../utils/upi');
+const { within } = require('../utils/demoScope');
 const pdfService = require('../services/pdfService');
 const { subscriptionState } = require('../utils/subscription');
 const { nextSeq, yy } = require('../utils/counter');
@@ -28,7 +29,7 @@ const usage = (s) => ({ students: s.stats?.totalStudents || 0, teachers: s.stats
 const getOverview = wrap(async (req, res) => {
   const [plans, schools] = await Promise.all([
     Plan.all(),
-    School.find().select('name schoolCode status subscription stats adminEmail phone').sort({ name: 1 }).lean()
+    School.find(within(req)).select('name schoolCode status subscription stats adminEmail phone').sort({ name: 1 }).lean()
   ]);
   const rows = schools.map(s => ({
     _id: s._id, name: s.name, schoolCode: s.schoolCode, schoolStatus: s.status, adminEmail: s.adminEmail, phone: s.phone,
@@ -107,7 +108,7 @@ const setEndDate = wrap(async (req, res, next) => {
 
 const listInvoices = wrap(async (req, res) => {
   const { page, limit, skip } = paginate(req.query);
-  const filter = req.query.schoolId ? { schoolId: req.query.schoolId } : {};
+  const filter = within(req, req.query.schoolId ? { schoolId: req.query.schoolId } : {}, 'schoolId');
   const [invoices, total] = await Promise.all([
     SubscriptionInvoice.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(), SubscriptionInvoice.countDocuments(filter)
   ]);
@@ -115,7 +116,11 @@ const listInvoices = wrap(async (req, res) => {
 });
 
 // Your own business details: for the policy pages, and for schools paying their plan
-const getPlatformInfo = wrap(async (req, res) => res.json({ success: true, data: { info: await PlatformInfo.read() } }));
+const getPlatformInfo = wrap(async (req, res) => {
+  const info = await PlatformInfo.read();
+  if (req.demoIds) info.upiId = info.upiName = ''; // the demo super admin is open to everybody
+  res.json({ success: true, data: { info } });
+});
 
 const savePlatformInfo = wrap(async (req, res, next) => {
   const set = Object.fromEntries(PlatformInfo.FIELDS.map(f => [f, String(req.body[f] ?? '').trim()]));
@@ -156,7 +161,7 @@ const getHowToPay = wrap(async (req, res, next) => {
 const getInvoicePdf = wrap(async (req, res, next) => {
   const filter = { invoiceNumber: req.params.number };
   if (req.user.role !== 'super_admin') filter.schoolId = req.user.schoolId;
-  const invoice = await SubscriptionInvoice.findOne(filter).lean();
+  const invoice = await SubscriptionInvoice.findOne(within(req, filter, 'schoolId')).lean();
   if (!invoice) return next(new AppError('Invoice not found', 404));
   const school = await School.findById(invoice.schoolId).lean();
   const pdf = await pdfService.generateSubscriptionInvoice({ school: school || { name: invoice.schoolName }, invoice });

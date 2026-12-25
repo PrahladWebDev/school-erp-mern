@@ -173,8 +173,7 @@ POST /super-admin/schools
 - [ ] Set strong JWT secrets (64+ chars)
 - [ ] Restrict MongoDB network access
 
-- [ ] Change the seeded super admin and demo passwords
-- [ ] Remove REACT_APP_SHOW_DEMO=true from frontend/.env.production before a real school uses the site
+- [ ] Change your own super admin password if it is still the one from .env.example
 
 ---
 
@@ -196,12 +195,13 @@ node utils/findLostSchoolData.js link SCHOOLCODE DBNAME   # reconnect
 
 The deploy workflow runs `node utils/seeder.js`. It makes 3 schools with a full session of data and about 550 logins, all listed on the login page.
 
-- It first saves a backup in `~/schoolerp-backups`, builds the new schools, and only then removes the old schools and users. Your own super admin is kept.
+- Real schools can use the same site. A reset replaces only the demo schools and everybody in them. Real schools, their users and your own super admin are not touched.
+- It first saves a backup in `~/schoolerp-backups`, builds the new demo schools, and only then removes the old ones.
 - It runs once per `SEED_VERSION` (in `utils/seeder.js`), so a normal push keeps the data.
 - To reset: GitHub → Actions → Deploy School ERP → Run workflow → tick "Reset demo data". On the server: `npm run seed:force`, then `pm2 reload schoolerp-api`.
-- To undo: `node utils/backup.js restore ~/schoolerp-backups/<folder>`, then reload.
-- Demo passwords cannot be changed, and the demo super admin can only look.
-- **Before a real school uses the site:** set `SEED_DEMO=false` in `backend/.env`, and remove `REACT_APP_SHOW_DEMO` from `frontend/.env.production`.
+- **Restoring a backup is different:** `node utils/backup.js restore ~/schoolerp-backups/<folder>` puts back ALL schools as they were at that time, also real ones.
+- Demo passwords cannot be changed. The demo super admin can only look, and sees only the demo schools.
+- To have no demo at all: set `SEED_DEMO=false` in `backend/.env`, and remove `REACT_APP_SHOW_DEMO` from `frontend/.env.production`.
 
 ---
 

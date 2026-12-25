@@ -8,6 +8,7 @@ const AppError = require('../utils/AppError');
 const { logger } = require('../utils/logger');
 const { Plan } = require('../models/global/Billing');
 const { addDays, todayKey } = require('../utils/dates');
+const { within } = require('../utils/demoScope');
 const { searchRegex, genPassword } = require('../utils/helpers');
 const {  buildTenantDbUri } = require('../config/database');
 
@@ -113,11 +114,12 @@ const getAllSchools = async (req, res, next) => {
       plan, sortBy = 'createdAt', sortOrder = 'desc'
     } = req.query;
 
-    const filter = {};
-    if (status) filter.status = status;
-    if (plan) filter['subscription.planName'] = plan;
+    const query = {};
+    const filter = within(req, query);
+    if (status) query.status = status;
+    if (plan) query['subscription.planName'] = plan;
     if (search) {
-      filter.$or = [
+      query.$or = [
         { name: searchRegex(search) },
         { schoolCode: searchRegex(search) },
         { adminEmail: searchRegex(search) }
@@ -156,7 +158,7 @@ const getAllSchools = async (req, res, next) => {
 // ─── @GET /api/super-admin/schools/:id ────────────────────────────────────────
 const getSchoolById = async (req, res, next) => {
   try {
-    const school = await School.findById(req.params.id).select('-dbUri').lean();
+    const school = await School.findOne(within(req, { _id: req.params.id })).select('-dbUri').lean();
     if (!school) return next(new AppError('School not found', 404));
     res.json({ success: true, data: { school } });
   } catch (err) {
@@ -244,18 +246,20 @@ const getDashboard = async (req, res, next) => {
       recentSchools,
       planDistribution
     ] = await Promise.all([
-      School.countDocuments(),
-      School.countDocuments({ status: 'active' }),
-      School.countDocuments({ status: 'suspended' }),
-      User.countDocuments(),
-      School.find().select('-dbUri').sort({ createdAt: -1 }).limit(5).lean(),
+      School.countDocuments(within(req)),
+      School.countDocuments(within(req, { status: 'active' })),
+      School.countDocuments(within(req, { status: 'suspended' })),
+      User.countDocuments(within(req, {}, 'schoolId')),
+      School.find(within(req)).select('-dbUri').sort({ createdAt: -1 }).limit(5).lean(),
       School.aggregate([
+        { $match: within(req) },
         { $group: { _id: '$subscription.planName', count: { $sum: 1 } } }
       ])
     ]);
 
     // Sum up stats from all schools
     const statsAgg = await School.aggregate([
+      { $match: within(req) },
       { $group: {
         _id: null,
         totalStudents: { $sum: '$stats.totalStudents' },
@@ -289,20 +293,21 @@ const getDashboard = async (req, res, next) => {
 const getAuditLogs = async (req, res, next) => {
   try {
     const { page = 1, limit = 50, schoolId, userId, action, module, startDate, endDate } = req.query;
-    const filter = {};
-    if (schoolId) filter.schoolId = schoolId;
-    if (userId) filter.userId = userId;
-    if (action) filter.action = action;
-    if (module) filter.module = module;
+    const query = {};
+    const filter = within(req, query, 'schoolId');
+    if (schoolId) query.schoolId = schoolId;
+    if (userId) query.userId = userId;
+    if (action) query.action = action;
+    if (module) query.module = module;
     if (startDate || endDate) {
-      filter.timestamp = {};
-      if (startDate) filter.timestamp.$gte = new Date(startDate);
-      if (endDate) filter.timestamp.$lte = new Date(endDate);
+      query.timestamp = {};
+      if (startDate) query.timestamp.$gte = new Date(startDate);
+      if (endDate) query.timestamp.$lte = new Date(endDate);
     }
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const [logs, total] = await Promise.all([
-      AuditLog.find(filter).sort({ timestamp: -1 }).skip(skip).limit(parseInt(limit)).lean(),
+      AuditLog.find(filter).select(req.demoIds ? '-ipAddress -userAgent' : '').sort({ timestamp: -1 }).skip(skip).limit(parseInt(limit)).lean(),
       AuditLog.countDocuments(filter)
     ]);
 
@@ -322,11 +327,12 @@ const getAuditLogs = async (req, res, next) => {
 const getAllUsers = async (req, res, next) => {
   try {
     const { page = 1, limit = 20, role, schoolId, search } = req.query;
-    const filter = {};
-    if (role) filter.role = role;
-    if (schoolId) filter.schoolId = schoolId;
+    const query = {};
+    const filter = within(req, query, 'schoolId');
+    if (role) query.role = role;
+    if (schoolId) query.schoolId = schoolId;
     if (search) {
-      filter.$or = [
+      query.$or = [
         { name: searchRegex(search) },
         { email: searchRegex(search) }
       ];
@@ -334,7 +340,7 @@ const getAllUsers = async (req, res, next) => {
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const [users, total] = await Promise.all([
-      User.find(filter).sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit)).lean(),
+      User.find(filter).select(req.demoIds ? '-lastLoginIP' : '').sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit)).lean(),
       User.countDocuments(filter)
     ]);
 
@@ -400,7 +406,8 @@ const syncAllStats = async (req, res, next) => {
 const getCacheStatus = async (req, res, next) => {
   try {
     const { getTenantCacheInfo, getTenantConnectionCount } = require('../config/database');
-    const cacheInfo = getTenantCacheInfo();
+    const demo = req.demoIds && new Set(req.demoIds.map(String));
+    const cacheInfo = getTenantCacheInfo().filter(c => !demo || demo.has(c.schoolId));
 
     const schoolIds = cacheInfo.map(c => c.schoolId);
     const schools = await School.find({ _id: { $in: schoolIds } })
@@ -416,7 +423,7 @@ const getCacheStatus = async (req, res, next) => {
 
     res.json({
       success: true,
-      data: { count: getTenantConnectionCount(), cache }
+      data: { count: demo ? cache.length : getTenantConnectionCount(), cache }
     });
   } catch (err) {
     next(err);

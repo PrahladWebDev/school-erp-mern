@@ -8,9 +8,7 @@ import AuthShell from '../../components/common/AuthShell';
 import DemoLogins from '../../components/common/DemoLogins';
 import { homePath, ROLE_LABELS } from '../../utils/roles';
 
-// The demo list shows only when REACT_APP_SHOW_DEMO=true. Before a real school
-// uses this site, remove that line from .env.production and set SEED_DEMO=false
-// in backend/.env.
+// The demo list shows only when REACT_APP_SHOW_DEMO=true (.env.production)
 const SHOW_DEMO = process.env.REACT_APP_SHOW_DEMO === 'true';
 
 export default function LoginPage() {
